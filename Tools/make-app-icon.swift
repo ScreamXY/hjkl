@@ -8,6 +8,7 @@
 
 import AppKit
 import Foundation
+import ImageIO
 
 let outputDirectory = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "AppIcon.appiconset", isDirectory: true)
 try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
@@ -183,7 +184,22 @@ func render(pixels: Int, variant: Variant, mac: Bool) -> Data {
         drawArtwork(side: side, palette: palette, in: context)
     }
     NSGraphicsContext.restoreGraphicsState()
-    return rep.representation(using: .png, properties: [:])!
+    return mac ? rep.representation(using: .png, properties: [:])! : opaquePNG(rep.cgImage!)
+}
+
+/// App Store Connect rejects an iOS app icon with an alpha channel, so iOS icons are written as
+/// plain RGB.
+func opaquePNG(_ image: CGImage) -> Data {
+    let context = CGContext(
+        data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    )!
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    let data = NSMutableData()
+    let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+    CGImageDestinationFinalize(destination)
+    return data as Data
 }
 
 func write(_ data: Data, _ name: String) throws {
