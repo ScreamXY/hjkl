@@ -49,8 +49,10 @@ final class PagerUITests: XCTestCase {
         expectReply(3, "a thread keeps its page")
     }
 
+    /// Also the first launch after a simulator boot: iPadOS turns on hardware-keyboard mode only
+    /// at the first key event, and SwiftUI focus never reached an app that was already running.
+    /// The keys now come through UIKit's responder chain (`pagerKeys`), so they must work here.
     func testKeysContinueFromSwipedPage() throws {
-        try connectHardwareKeyboard()
         try launch(readyWhen: .firstStoryHasArticle)
         app.swipeLeft()
         expectPage(2)
@@ -60,6 +62,42 @@ final class PagerUITests: XCTestCase {
         expectPage(4)
         app.typeKey("h", modifierFlags: [])
         expectPage(3)
+        app.typeKey("j", modifierFlags: [])
+        expect(story: 2)
+    }
+
+    /// Before the keys came through UIKit, no key worked in the comments on the simulator.
+    /// Escape and Return are not tested: XCTest's synthesized Escape and Return reach the app
+    /// but never its handlers or SwiftUI's shortcuts on the simulator, with or without this code.
+    func testKeysInCommentsThenFeedAgain() throws {
+        try launch("-hjkl.comments", "YES", readyWhen: .commentsShown)
+        expectReply(1)
+        app.typeKey("l", modifierFlags: [])
+        expectReply(2)
+        app.typeKey(.downArrow, modifierFlags: [])
+        expect(thread: 2)
+        app.typeKey("k", modifierFlags: [])
+        expect(thread: 1)
+        expectReply(2, "a thread keeps its page")
+        app.buttons["Close"].tap()
+        expect(story: 1)
+        // Back in the feed, the keys belong to the feed again.
+        app.typeKey("j", modifierFlags: [])
+        expect(story: 2)
+    }
+
+    /// A sheet takes the keys while it is open, and the feed gets them back when it closes.
+    func testShortcutsSheetGivesTheKeysBack() throws {
+        try launch(readyWhen: .storyShown)
+        app.typeKey("?", modifierFlags: [.shift])
+        let sheet = app.navigationBars["Keyboard"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "? opens the keyboard shortcuts")
+        // j belongs to the sheet now, not to the feed behind it (which is hidden from the test
+        // while the sheet is open: checked after it closes).
+        app.typeKey("j", modifierFlags: [])
+        app.buttons["Done"].tap()
+        XCTAssertTrue(poll { !sheet.exists }, "Done closes the sheet")
+        expect(story: 1)
         app.typeKey("j", modifierFlags: [])
         expect(story: 2)
     }
@@ -113,16 +151,6 @@ final class PagerUITests: XCTestCase {
         case .commentsShown:
             wait("the comments") { self.shownLabel("thread-position") != nil }
         }
-    }
-
-    /// After a fresh boot, the simulator turns on hardware-keyboard mode only at the first key
-    /// event. An app that is already running then never gets keyboard focus, and every key is
-    /// lost (the next launch works). So: one launch with one key press, then the real launch.
-    /// "x" has no binding in the app.
-    private func connectHardwareKeyboard() throws {
-        try launch(readyWhen: .storyShown)
-        app.typeKey("x", modifierFlags: [])
-        app.terminate()
     }
 
     private func expectPage(_ number: Int, _ note: String = "", file: StaticString = #filePath, line: UInt = #line) {

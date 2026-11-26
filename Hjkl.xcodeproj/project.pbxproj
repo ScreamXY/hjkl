@@ -36,6 +36,7 @@
 		85C6D3FF23D3854894110C85 /* MetaImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42DEE2FEC1A196136CD7E6E1 /* MetaImage.swift */; };
 		86BF34D875C573ACFF4707DD /* ReaderExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25BD961420416F3EBC7A4637 /* ReaderExtractor.swift */; };
 		8CD0CED56D11B192F9C5664B /* Services.swift in Sources */ = {isa = PBXBuildFile; fileRef = 950EC6D5ED9DDD105D1426B0 /* Services.swift */; };
+		91638DC0A48120C28A58D73E /* KeyInterpreter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C74F6B3F11E53AA7A83E178 /* KeyInterpreter.swift */; };
 		96FD63E77DD68D96934AFB20 /* PagerUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13E768551D257C4A3A0F9298 /* PagerUITests.swift */; };
 		9FE9C6014612FD9B842D4806 /* HjklApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C59F0515E25C5FC1759A96A0 /* HjklApp.swift */; };
 		A7EE1132332CAED4EB5A0FDD /* item-1002.json in Resources */ = {isa = PBXBuildFile; fileRef = 3EC17C7F73B9FAF6CD564093 /* item-1002.json */; };
@@ -101,6 +102,7 @@
 		846501AF0155CBAFD6EB7E84 /* StoryPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPager.swift; sourceTree = "<group>"; };
 		86F5A378AB2129485ADCF7AF /* HjklUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HjklUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8784A7EABA1364D7B12020DB /* WebSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSheet.swift; sourceTree = "<group>"; };
+		8C74F6B3F11E53AA7A83E178 /* KeyInterpreter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyInterpreter.swift; sourceTree = "<group>"; };
 		93E531DA4ED2824636FBECD3 /* Fixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fixtures.swift; sourceTree = "<group>"; };
 		950EC6D5ED9DDD105D1426B0 /* Services.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services.swift; sourceTree = "<group>"; };
 		A75D640C4A31D066D7A7B923 /* Extractor.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = Extractor.js; sourceTree = "<group>"; };
@@ -145,6 +147,7 @@
 				7A36EACE18342EAEC8188EF4 /* FeedQueue.swift */,
 				6485AD8C7A51260E4DA0EA7F /* HNClient.swift */,
 				7ACA1F6F5E31F379B8E07604 /* HNHTML.swift */,
+				8C74F6B3F11E53AA7A83E178 /* KeyInterpreter.swift */,
 				42DEE2FEC1A196136CD7E6E1 /* MetaImage.swift */,
 				4B5D6B3E49192086734E46AC /* ReaderDocument.swift */,
 				BF7770ED6F99D5870AFF72C2 /* ReaderPaginator.swift */,
@@ -405,6 +408,7 @@
 				3AA627149A9C26230924D678 /* HNHTML.swift in Sources */,
 				9FE9C6014612FD9B842D4806 /* HjklApp.swift in Sources */,
 				755A98EF9E2FB51C052A0AE4 /* KeyCommands.swift in Sources */,
+				91638DC0A48120C28A58D73E /* KeyInterpreter.swift in Sources */,
 				85C6D3FF23D3854894110C85 /* MetaImage.swift in Sources */,
 				CAE604070237920A62150059 /* Pager.swift in Sources */,
 				3DBCC7A90A81A2F1ED89E66E /* Preferences.swift in Sources */,

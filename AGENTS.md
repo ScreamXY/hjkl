@@ -37,10 +37,16 @@ the product.
 - User data stays on the device: seen story ids in `UserDefaults`, saved stories in
   `Application Support/saved-stories.json`. Settings keys live in `App/Models/Preferences.swift`.
 - Every pager (stories, story pages, comment threads, replies) uses `App/Views/Pager.swift`, and
-  every key binding goes through `KeyInterpreter`. Keep the feed and the comments consistent.
-  The pager works out the page from the scroll offset. Do not go back to `scrollPosition(id:)`:
-  in the horizontal pagers inside the vertical one it reports nil after every swipe, and the
-  page dots stay on page 1.
+  every key binding goes through `KeyInterpreter` (`HjklCore`, tested). Keep the feed and the
+  comments consistent. The pager works out the page from the scroll offset. Do not go back to
+  `scrollPosition(id:)`: in the horizontal pagers inside the vertical one it reports nil after
+  every swipe, and the page dots stay on page 1.
+- Keys reach a screen through `pagerKeys` (`App/Views/KeyCommands.swift`). On iPhone and iPad
+  that is a UIKit first responder, not SwiftUI focus: iPadOS gave no focus to an app that was
+  running before hardware-keyboard mode started, and then no key worked until a restart. Do not
+  go back to `focusable()` + `onKeyPress` on iOS. While a sheet is on top, pass `isActive: false`.
+  SwiftUI `keyboardShortcut`s may not fire while the key view is first responder, so screens
+  handle their keys (Escape, `n`) in their key handler too. The Mac keeps SwiftUI focus.
 - UI tests (`UITests/`, XCUITest, iOS only) check the pagers, page indicators, keys and rotation.
   They run the Debug app offline: the test passes every response in the `HJKL_FIXTURES`
   environment variable (`App/Debug/Fixtures.swift`, Debug only), and any other URL fails, so a

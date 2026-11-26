@@ -21,7 +21,6 @@ struct FeedScreen: View {
     @State private var showsSettings = false
     @State private var keys = KeyInterpreter()
     @State private var savedFeedback = 0
-    @FocusState private var isFocused: Bool
 
     var body: some View {
         GeometryReader { proxy in
@@ -59,10 +58,7 @@ struct FeedScreen: View {
             return .handled
         })
         .sensoryFeedback(.success, trigger: savedFeedback)
-        .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .onAppear { isFocused = true }
+        .pagerKeys(isActive: !isCovered, handle: handleKey)
         #if DEBUG
         .onChange(of: model.phase) { _, phase in
             guard phase == .loaded, DebugLaunch.feed == nil || DebugLaunch.feed == model.feed else {
@@ -75,7 +71,6 @@ struct FeedScreen: View {
             showsSettings = DebugLaunch.showsSettings
         }
         #endif
-        .onKeyPress(phases: [.down, .repeat], action: handleKey)
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
@@ -116,9 +111,14 @@ struct FeedScreen: View {
 
     // MARK: Keyboard
 
-    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
-        guard let command = keys.command(for: press) else {
-            return .ignored
+    /// Comments, a web page or a sheet is on top; keys belong to it.
+    private var isCovered: Bool {
+        commentsStory != nil || webPage != nil || showsShortcuts || showsSettings
+    }
+
+    private func handleKey(_ input: KeyInput, isRepeat: Bool) -> Bool {
+        guard let command = keys.command(for: input, isRepeat: isRepeat) else {
+            return false
         }
         switch command {
         case .next: model.moveStory(by: 1)
@@ -146,10 +146,10 @@ struct FeedScreen: View {
             Task { await model.reload() }
         case .character("?"):
             showsShortcuts = true
-        case .character:
-            return .ignored
+        case .close, .character:
+            return false
         }
-        return .handled
+        return true
     }
 }
 

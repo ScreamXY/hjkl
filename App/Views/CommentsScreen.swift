@@ -13,6 +13,8 @@ final class CommentsModel {
     /// The horizontal page of each thread.
     var pageIndex: [Int: Int] = [:]
     var pageCount: [Int: Int] = [:]
+    /// Counts presses of "n" in the list layout; the list jumps to the next thread on each.
+    var nextThreadRequests = 0
 
     @ObservationIgnored private var threadIndex: [Int: Int] = [:]
     @ObservationIgnored private var pagination: [Int: (key: StoryContent.PaginationKey, pages: [CommentPage])] = [:]
@@ -108,7 +110,6 @@ struct CommentsScreen: View {
     @AppStorage(Preferences.commentsLayout) private var layout: CommentsLayout = .pages
     @State private var webPage: IdentifiedURL?
     @State private var keys = KeyInterpreter()
-    @FocusState private var isFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
     init(story: Story) {
@@ -177,11 +178,7 @@ struct CommentsScreen: View {
         .sheet(item: $webPage) { page in
             WebSheet(url: page.url)
         }
-        .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .onAppear { isFocused = true }
-        .onKeyPress(phases: [.down, .repeat], action: handleKey)
+        .pagerKeys(isActive: webPage == nil, handle: handleKey)
         #if os(macOS)
         .frame(minWidth: 640, idealWidth: 760, minHeight: 680, idealHeight: 860)
         #endif
@@ -191,21 +188,31 @@ struct CommentsScreen: View {
         layout = layout == .pages ? .list : .pages
     }
 
-    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
-        guard let command = keys.command(for: press) else {
-            return .ignored
+    private func handleKey(_ input: KeyInput, isRepeat: Bool) -> Bool {
+        guard let command = keys.command(for: input, isRepeat: isRepeat) else {
+            return false
         }
         if case .character("t") = command {
             toggleLayout()
-            return .handled
+            return true
         }
         if case .character("o") = command {
             webPage = IdentifiedURL(url: story.discussionURL)
-            return .handled
+            return true
+        }
+        // SwiftUI's shortcuts for "Close" (Escape) and "Next thread" (n) may not fire while the
+        // key view is first responder, so they are handled here too.
+        if command == .close {
+            dismiss()
+            return true
         }
         // In the list, arrows and Space scroll the list as usual.
         guard layout == .pages else {
-            return .ignored
+            if command == .character("n") {
+                model.nextThreadRequests += 1
+                return true
+            }
+            return false
         }
         switch command {
         case .next: model.moveThread(by: 1)
@@ -217,9 +224,9 @@ struct CommentsScreen: View {
         case .firstPage: model.moveToPage(atStart: true)
         case .lastPage: model.moveToPage(atStart: false)
         case .character("g"): break
-        case .character: return .ignored
+        case .close, .character: return false
         }
-        return .handled
+        return true
     }
 }
 
@@ -497,6 +504,9 @@ struct CommentsList: View {
             }
             .onScrollTargetVisibilityChange(idType: Int.self, threshold: 0.1) { ids in
                 visibleIDs = ids
+            }
+            .onChange(of: model.nextThreadRequests) {
+                jumpToNextThread(proxy)
             }
             .overlay(alignment: .bottomTrailing) {
                 Button {
