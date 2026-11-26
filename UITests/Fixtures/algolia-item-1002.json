@@ -1,0 +1,16 @@
+{
+  "id": 1002, "type": "story", "author": "fixture_bob", "title": "Pages instead of endless scrolling",
+  "url": "https://example.com/hjkl/pages", "points": 128, "created_at_i": 1795701000, "parent_id": null,
+  "children": [
+    {
+      "id": 1201, "type": "comment", "author": "fixture_heidi", "created_at_i": 1795701600, "parent_id": 1002,
+      "text": "A list that ends is a feature. I close the app when I reach the end.",
+      "children": []
+    },
+    {
+      "id": 1202, "type": "comment", "author": "fixture_ivan", "created_at_i": 1795702200, "parent_id": 1002,
+      "text": "Books have pages for a reason. You always know where you are.",
+      "children": []
+    }
+  ]
+}

@@ -187,6 +187,7 @@ struct FeedHeader: View {
                         Text(position)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("feed-position")
                     }
                 }
                 .font(.subheadline)

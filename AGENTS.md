@@ -38,6 +38,15 @@ the product.
   `Application Support/saved-stories.json`. Settings keys live in `App/Models/Preferences.swift`.
 - Every pager (stories, story pages, comment threads, replies) uses `App/Views/Pager.swift`, and
   every key binding goes through `KeyInterpreter`. Keep the feed and the comments consistent.
+  The pager works out the page from the scroll offset. Do not go back to `scrollPosition(id:)`:
+  in the horizontal pagers inside the vertical one it reports nil after every swipe, and the
+  page dots stay on page 1.
+- UI tests (`UITests/`, XCUITest, iOS only) check the pagers, page indicators, keys and rotation.
+  They run the Debug app offline: the test passes every response in the `HJKL_FIXTURES`
+  environment variable (`App/Debug/Fixtures.swift`, Debug only), and any other URL fails, so a
+  new request in the app makes the tests fail instead of reaching the network. The data is in
+  `UITests/Fixtures`, and the URL list is in `UITests/OfflineData.swift`. Run them with
+  `scripts/ui-test.sh`. CI only compiles them.
 - Product notes for ScreamXY apps live in the Obsidian vault at
   `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Privat/Development/ScreamXY/`. hjkl has
   no planning note there yet. If the vault is not on this machine, say so.
@@ -55,6 +64,7 @@ the product.
 - Release status lives in the Obsidian vault: `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Privat/Development/ScreamXY/` (`ScreamXY.md`, `TODO.md`). If unavailable, say so. Distinguish prepared files, published pages, CI results and hardware verification.
 
 Status (26 November 2026): prototype, iOS first.
+
 - Team `QC8483T34B` (Pascal Michael Schrei). Never use the POLYPOINT AG team (`L38ZPY74P8`), which
   the same Apple ID can also see.
 - Bundle ID `ch.screamxy.hjkl` registered ("XC ch screamxy hjkl").
@@ -66,11 +76,13 @@ Status (26 November 2026): prototype, iOS first.
 
 ## Local validation required for relevant changes
 
-`scripts/check.sh` (runs `swift test`, `scripts/xcodegen.sh --check`, and Release builds for iOS
-Simulator and macOS). For UI changes, run the `Hjkl` scheme in an iPhone and an iPad simulator and
-check the changed screens; use the Debug launch arguments to open a feed, story or page directly.
-Discover installed simulators first. Check keyboard changes on the Mac or with an iPad hardware
-keyboard.
+`scripts/check.sh` (runs `swift test`, `scripts/xcodegen.sh --check`, Release builds for iOS
+Simulator and macOS, and a Debug build of the app and the UI tests). For changes to the pagers,
+navigation, keys or page indicators, run `scripts/ui-test.sh` (it finds an iPhone and an iPad
+simulator, or takes UDIDs). For UI changes, run the `Hjkl` scheme in an iPhone and an iPad
+simulator and check the changed screens; use the Debug launch arguments to open a feed, story or
+page directly. Discover installed simulators first. Check keyboard changes on the Mac or with an
+iPad hardware keyboard.
 
 Run the affected suites before committing and report what actually ran. Keep tests
 and local scripts even when their hosted jobs are removed. Do not increase a CI

@@ -21,6 +21,13 @@ final class ReaderExtractor {
     static let minimumWords = 80
 
     func extract(_ url: URL, timeout: Duration = .seconds(12)) async -> ReaderDocument? {
+        #if DEBUG
+        // Offline mode (UI tests): WebKit does not use URLSession, so a page without a fixture
+        // would reach the network.
+        if Fixtures.isActive, Fixtures.body(for: url) == nil {
+            return nil
+        }
+        #endif
         var configuration = WebPage.Configuration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.addUserScript(
@@ -51,11 +58,14 @@ final class ReaderExtractor {
             let finish = ResumeOnce(continuation)
             Task { @MainActor in
                 do {
-                    for try await event in page.load(URLRequest(url: url)) {
-                        if event == .finished {
-                            break
-                        }
+                    #if DEBUG
+                    if let html = Fixtures.body(for: url) {
+                        try await untilFinished(page.load(html: html, baseURL: url))
+                        finish.resume()
+                        return
                     }
+                    #endif
+                    try await untilFinished(page.load(URLRequest(url: url)))
                 } catch {
                     // A failed load still may have a usable DOM; the caller tries anyway.
                 }
@@ -67,6 +77,12 @@ final class ReaderExtractor {
             }
         }
         page.stopLoading()
+    }
+
+    private static func untilFinished(_ events: some AsyncSequence<WebPage.NavigationEvent, any Error>) async throws {
+        for try await event in events where event == .finished {
+            break
+        }
     }
 }
 

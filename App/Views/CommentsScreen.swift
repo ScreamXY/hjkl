@@ -439,8 +439,9 @@ struct CommentsActionBar: View {
                     .padding(.vertical, 10)
                     .glassEffect(.regular, in: .capsule)
                     .accessibilityLabel("Thread \(threadIndex + 1) of \(threadCount)")
+                    .accessibilityIdentifier("thread-position")
                 Spacer(minLength: 0)
-                PageDots(count: pageCount, index: pageIndex)
+                PageDots(count: pageCount, index: pageIndex, identifier: "reply-indicator")
                 Spacer(minLength: 0)
                 ShareLink(item: commentURL) {
                     Image(systemName: "square.and.arrow.up")

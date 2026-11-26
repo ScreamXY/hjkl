@@ -81,6 +81,22 @@ targets:
         Release:
           HJKL_DISPLAY_NAME: hjkl
 
+  # UI tests for iPhone and iPad simulators (scripts/ui-test.sh). They run the Debug app offline
+  # with the data in UITests/Fixtures (see App/Debug/Fixtures.swift). Local only, not in CI.
+  HjklUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Hjkl
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ch.screamxy.hjkl.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Hjkl
+        TARGETED_DEVICE_FAMILY: "1,2"
+
 schemes:
   Hjkl:
     build:
@@ -88,6 +104,10 @@ schemes:
         Hjkl: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - HjklUITests
     profile:
       config: Release
     analyze:

@@ -67,3 +67,11 @@ jobs:
           xcodebuild -project Hjkl.xcodeproj -scheme Hjkl -configuration Release
           -destination 'generic/platform=macOS' -derivedDataPath build/ci
           CODE_SIGNING_ALLOWED=NO build -quiet
+      # Compiles the Debug-only code (launch arguments, offline mode) and the UI tests.
+      # The UI tests themselves run locally only (scripts/ui-test.sh).
+      - name: Compile Debug and UI tests for iOS
+        timeout-minutes: 6
+        run: >-
+          xcodebuild -project Hjkl.xcodeproj -scheme Hjkl -configuration Debug
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ci
+          CODE_SIGNING_ALLOWED=NO build-for-testing -quiet

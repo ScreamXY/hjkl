@@ -270,6 +270,8 @@ enum Clipboard {
 struct PageDots: View {
     let count: Int
     let index: Int
+    /// For the UI tests: stories and comment replies each have their own.
+    var identifier = "page-indicator"
 
     var body: some View {
         Group {
@@ -294,5 +296,6 @@ struct PageDots: View {
         .glassEffect(count > 1 ? .regular : .identity, in: .capsule)
         .animation(.snappy, value: index)
         .accessibilityLabel("Page \(index + 1) of \(count)")
+        .accessibilityIdentifier(identifier)
     }
 }

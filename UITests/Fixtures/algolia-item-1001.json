@@ -1,0 +1,33 @@
+{
+  "id": 1001, "type": "story", "author": "fixture_alice", "title": "Why vi uses h, j, k and l",
+  "url": "https://example.com/hjkl/keys", "points": 312, "created_at_i": 1795700000, "parent_id": null,
+  "children": [
+    {
+      "id": 1101, "type": "comment", "author": "fixture_dave", "created_at_i": 1795700600, "parent_id": 1001,
+      "text": "I learned vi on a terminal like this. The arrows printed on the keys made the choice obvious.",
+      "children": [
+        {
+          "id": 1103, "type": "comment", "author": "fixture_erin", "created_at_i": 1795701200, "parent_id": 1101,
+          "text": "Same here. Today my hands still go to j and k in every app.",
+          "children": [
+            {
+              "id": 1105, "type": "comment", "author": "fixture_dave", "created_at_i": 1795701800, "parent_id": 1103,
+              "text": "Gmail and many readers support j and k too. It is a small standard now.",
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": 1104, "type": "comment", "author": "fixture_frank", "created_at_i": 1795702400, "parent_id": 1101,
+          "text": "The Escape key was where Tab is today. That explains a lot about vi.",
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": 1102, "type": "comment", "author": "fixture_grace", "created_at_i": 1795703000, "parent_id": 1001,
+      "text": "Nice history. I never knew why the tilde means home.",
+      "children": []
+    }
+  ]
+}

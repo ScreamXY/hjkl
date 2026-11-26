@@ -30,18 +30,18 @@ the tab bar or sidebar.
 
 ## Keyboard
 
-| Keys                    | Action                    |
-| ----------------------- | ------------------------- |
-| `↓` `PgDn` `Space` `j`  | Next story                |
-| `↑` `PgUp` `⇧Space` `k` | Previous story            |
-| `g g` / `G`             | First / last story        |
-| `→` `l` / `←` `h`       | Next / previous page      |
-| `Home` `0` / `End` `$`  | First / last page         |
-| `c`                          | Comments                  |
-| `s`                          | Save or unsave the story  |
-| `o`                          | Open website              |
-| `r`                          | Refresh                   |
-| `?`                          | Show all shortcuts        |
+| Keys                    | Action                   |
+| ----------------------- | ------------------------ |
+| `↓` `PgDn` `Space` `j`  | Next story               |
+| `↑` `PgUp` `⇧Space` `k` | Previous story           |
+| `g g` / `G`             | First / last story       |
+| `→` `l` / `←` `h`       | Next / previous page     |
+| `Home` `0` / `End` `$`  | First / last page        |
+| `c`                     | Comments                 |
+| `s`                     | Save or unsave the story |
+| `o`                     | Open website             |
+| `r`                     | Refresh                  |
+| `?`                     | Show all shortcuts       |
 
 In comments the same keys move between threads (`↓` `↑` `j` `k`) and replies (`→` `←` `l` `h`);
 `t` switches between pages and list, `o` opens the comment on Hacker News.
@@ -73,7 +73,8 @@ In comments the same keys move between threads (`↓` `↑` `j` `k`) and replies
 
 ```sh
 swift test             # core tests
-scripts/check.sh       # tests, project drift check, Release builds for iOS and macOS
+scripts/check.sh       # tests, project drift check, builds for iOS and macOS
+scripts/ui-test.sh     # UI tests on an iPhone and an iPad simulator, offline
 ```
 
 Debug builds accept launch arguments for screenshots, for example

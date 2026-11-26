@@ -5,6 +5,9 @@ struct HjklApp: App {
     init() {
         // Cover images and article images come from many sites; keep them around while scrolling.
         URLCache.shared = URLCache(memoryCapacity: 64 * 1_024 * 1_024, diskCapacity: 256 * 1_024 * 1_024)
+        #if DEBUG
+        Fixtures.installIfRequested()
+        #endif
         Preferences.register()
     }
 

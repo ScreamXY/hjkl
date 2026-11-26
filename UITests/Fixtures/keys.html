@@ -1,0 +1,218 @@
+<!doctype html>
+<!-- Test data for the hjkl UI tests. Written for the tests, not copied from a website. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Why vi uses h, j, k and l</title>
+    <meta name="author" content="Alice Example" />
+    <meta property="og:site_name" content="Example Notes" />
+  </head>
+  <body>
+    <header>
+      <nav><a href="/">Example Notes</a> · <a href="/archive">Archive</a></nav>
+    </header>
+    <article>
+      <h1>Why vi uses h, j, k and l</h1>
+      <p class="byline">By Alice Example</p>
+
+      <p>
+        Many programmers move the cursor with four letters: h, j, k and l. The h
+        key goes left, j goes down, k goes up and l goes right. People who learn
+        this for the first time often ask the same question. Why these four
+        keys, and not the arrow keys? The short answer is a terminal from the
+        1970s. The long answer says a lot about how tools shape habits, and how
+        habits outlive the tools.
+      </p>
+
+      <p>
+        This note tells the story in simple steps. It starts with the hardware,
+        moves to the editor, and ends with the many apps that still use these
+        keys today. You do not need to know vi to follow it. You only need a
+        keyboard and a little patience.
+      </p>
+
+      <h2>The terminal</h2>
+
+      <p>
+        In the 1970s, most people did not have a computer on their desk. They
+        had a terminal. A terminal was a screen and a keyboard, connected by a
+        cable to a larger computer in another room. The terminal itself did very
+        little. It showed the characters that the computer sent, and it sent the
+        keys that the user pressed.
+      </p>
+
+      <p>
+        One popular terminal was the ADM-3A. It was cheap, it was simple, and it
+        was everywhere at universities. Its keyboard looked different from the
+        keyboards we use now. It had no separate arrow keys. Instead, small
+        arrows were printed on four letter keys: h, j, k and l. With the control
+        key, those letters moved the cursor on the screen.
+      </p>
+
+      <p>
+        This was not a random choice. Each of these keys sent a control code
+        that already had a meaning. Control and h sent the backspace code, which
+        moves the cursor one place to the left. Control and j sent the line feed
+        code, which moves the cursor one line down. The terminal gave the other
+        two keys the missing directions, up and right. So the layout followed
+        the codes, and the codes followed older machines like the teletype.
+      </p>
+
+      <h2>The editor</h2>
+
+      <p>
+        At about the same time, a student at Berkeley wrote a new text editor.
+        It was called vi, short for "visual". Earlier editors showed one line at
+        a time, and you changed text with commands, a bit like writing a letter
+        to the computer. Vi showed a whole screen of text and let you move
+        around in it. That was new and exciting.
+      </p>
+
+      <p>
+        The editor was written on an ADM-3A. The keys with the arrows were right
+        under the fingers of the right hand. So vi used them for movement,
+        without the control key. In vi you are either typing text or giving
+        commands. In command mode, a plain h moves left, and a plain j moves
+        down. You never have to leave the home row of the keyboard.
+      </p>
+
+      <p>
+        The same keyboard explains two other habits. The Escape key, which vi
+        uses all the time to leave typing mode, was where the Tab key is today.
+        It was easy to reach with the left little finger. And the Home key
+        shared its place with the tilde sign. That is one reason why many
+        systems still use the tilde as a short name for your home folder.
+      </p>
+
+      <blockquote>
+        A tool is shaped by the desk it was made on. Then the people who use the
+        tool shape their hands to it, and the shape stays long after the desk is
+        gone.
+      </blockquote>
+
+      <h2>Why the keys stayed</h2>
+
+      <p>
+        Terminals changed quickly. New keyboards had real arrow keys, function
+        keys and a number pad. But vi did not drop h, j, k and l, and its users
+        did not want it to. There are good reasons for this, and they are still
+        true today.
+      </p>
+
+      <ul>
+        <li>
+          The keys are on the home row. Your hands do not move, so you stay fast
+          and you make fewer mistakes.
+        </li>
+        <li>
+          Commands can take a number. In vi, 5j moves five lines down. The arrow
+          keys are far away from the number row.
+        </li>
+        <li>
+          The keys work on every keyboard. Small laptops, old terminals and
+          remote sessions all have letters, but the arrow keys can be missing or
+          broken.
+        </li>
+        <li>
+          Habits are strong. After a few weeks, the fingers move without
+          thinking. Changing that has a real cost.
+        </li>
+      </ul>
+
+      <p>
+        Vi became a standard part of Unix systems. Later came Vim, an improved
+        vi, and later still Neovim. Each new version kept the same movement
+        keys. Today you can find these editors on servers, on laptops and inside
+        other editors as a plug-in.
+      </p>
+
+      <h2>The keys outside the editor</h2>
+
+      <p>
+        Once a whole generation of programmers had these keys in their fingers,
+        other programs began to support them. The pager program less, which
+        shows long text one screen at a time, moves with j and k. Many file
+        managers and mail clients do the same. Web apps followed: several email
+        services, feed readers and news sites let you jump to the next item with
+        j and the previous item with k.
+      </p>
+
+      <p>
+        This is a small but real standard. Nobody signed a document about it. It
+        spread because it is useful, and because people expect it. When a new
+        app supports j and k, keyboard users feel at home at once. When it does
+        not, they press the keys anyway and wonder why nothing happens.
+      </p>
+
+      <p>Here is a short list of what the keys usually mean in such apps:</p>
+
+      <pre><code>j      next item (down)
+k      previous item (up)
+h      back, or previous page (left)
+l      open, or next page (right)
+gg     first item
+G      last item</code></pre>
+
+      <h2>Pages and scrolling</h2>
+
+      <p>
+        A screen of text can move in two ways. It can scroll smoothly, a few
+        lines at a time, or it can turn like the page of a book. Old terminals
+        were slow, so programs often drew one full screen and then waited. The
+        space bar showed the next screen. This is still how the less program
+        works, and it is a good way to read long text.
+      </p>
+
+      <p>
+        Modern phones made smooth scrolling normal. A thumb can move a list very
+        fast, and there is no end to it. That is great for finding something,
+        but it is not always great for reading. When a text turns page by page,
+        you know where you are. You can see how much is left. You can stop at
+        the end of a page and come back later to the same place.
+      </p>
+
+      <p>
+        Some newer reading apps bring pages back. They cut an article into pages
+        that fit the screen. A swipe to the side shows the next page, and a
+        small row of dots shows where you are. This only works well if the dots
+        are correct. If you swipe to page three and the dots still say page one,
+        the reader loses trust in the whole app. Small details like this decide
+        whether a tool feels solid or not.
+      </p>
+
+      <h2>Learning the keys</h2>
+
+      <p>
+        If you want to learn these keys, start small. Use j and k for one week,
+        only for moving up and down. Most apps that support them will show a
+        list of shortcuts when you press the question mark. After a week, add h
+        and l. Then try gg and G to jump to the start and the end.
+      </p>
+
+      <p>
+        It feels slow at first. That is normal. After a while you will notice
+        that your hands stay on the keyboard, and that you reach for the mouse
+        less often. You may also notice that you press j in apps that do not
+        support it. When that happens, you have joined a long line of people who
+        learned their habits from a terminal they never saw.
+      </p>
+
+      <h2>What we can learn</h2>
+
+      <p>
+        The story of h, j, k and l is a story about defaults. A small choice,
+        made for a practical reason on one machine, became a habit for millions
+        of people. The machine is gone, but the habit is still here, and it
+        still makes sense.
+      </p>
+
+      <p>
+        When we build tools today, we make the same kind of choices. Which key
+        does what? What happens at the end of a list? Does the app count pages
+        correctly? These choices feel small. But they can last much longer than
+        we expect, so it is worth making them with care.
+      </p>
+    </article>
+    <footer><p>Example Notes. Test data.</p></footer>
+  </body>
+</html>
