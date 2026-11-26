@@ -89,6 +89,32 @@ import Testing
         #expect(document.bodyBlocks.map(\.plainText) == ["The story starts.", "Emma Roth"])
     }
 
+    @Test func headerLineLeavesOutAnAuthorWhoIsTheSite() {
+        let words = Array(repeating: "word", count: 460).joined(separator: " ")
+        let body = [ReaderBlock(kind: .paragraph, runs: [TextRun(text: words)])]
+        let blog = ReaderDocument(byline: "By Jan-Lukas Else", siteName: "Jan-Lukas Else", blocks: body)
+        #expect(blog.headerLine(fallbackSiteName: "janlukas.blog") == "Jan-Lukas Else · 2 min read")
+        let paper = ReaderDocument(byline: "Emma Roth", siteName: "The Verge", blocks: body)
+        #expect(paper.headerLine(fallbackSiteName: "theverge.com") == "The Verge · Emma Roth · 2 min read")
+        let bare = ReaderDocument(byline: "  ", siteName: "", blocks: [])
+        #expect(bare.headerLine(fallbackSiteName: "example.com") == "example.com · 1 min read")
+    }
+
+    @Test func skipsSVGAndBadgeImages() {
+        func image(_ src: String) -> ReaderBlock {
+            ReaderBlock(kind: .image, src: src, alt: "x")
+        }
+        #expect(image("https://example.com/photo.jpg").imageURL != nil)
+        #expect(image("https://example.com/diagram.SVG").imageURL == nil)
+        #expect(image("https://img.shields.io/github/license/a/b").imageURL == nil)
+        // GitHub README: camo proxy with the original URL in hex.
+        let badge = Array("https://img.shields.io/badge/License-MIT-yellow.svg".utf8).map { String(format: "%02x", $0) }.joined()
+        #expect(image("https://camo.githubusercontent.com/6cd0120cc4c5/\(badge)").imageURL == nil)
+        let photo = Array("https://example.com/screenshot.png".utf8).map { String(format: "%02x", $0) }.joined()
+        #expect(image("https://camo.githubusercontent.com/6cd0120cc4c5/\(photo)").imageURL != nil)
+        #expect(image("https://camo.githubusercontent.com/6cd0120cc4c5/not-hex").imageURL != nil)
+    }
+
     @Test func dropsALeadingByLine() {
         // Readability took "Emma Roth" from the page metadata and kept the visible "By" line.
         let document = ReaderDocument(title: "Big News", byline: "Emma Roth", blocks: [

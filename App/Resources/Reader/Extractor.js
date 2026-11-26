@@ -27,6 +27,24 @@ function hjklExtract() {
       metaContent('meta[name="twitter:image"]'),
   );
 
+  // Sizes of the images the page has already loaded. Badges and icons often have no width or
+  // height attributes, but their loaded size shows that they are small. Only a hint: images
+  // that are not loaded yet are kept.
+  const loadedSizes = new Map();
+  try {
+    for (const img of Array.from(document.images)) {
+      if (img.complete && img.naturalWidth > 0) {
+        const size = { width: img.naturalWidth, height: img.naturalHeight };
+        loadedSizes.set(img.src, size);
+        if (img.currentSrc) {
+          loadedSizes.set(img.currentSrc, size);
+        }
+      }
+    }
+  } catch (error) {
+    loadedSizes.clear();
+  }
+
   const article = new Readability(document.cloneNode(true), {
     charThreshold: 300,
   }).parse();
@@ -168,6 +186,10 @@ function hjklExtract() {
     const height = parseInt(img.getAttribute("height") || "0", 10);
     if ((width && width < 120) || (height && height < 120)) {
       return; // icons, avatars, tracking pixels
+    }
+    const loaded = loadedSizes.get(src);
+    if (loaded && (loaded.width < 120 || loaded.height < 120)) {
+      return; // small once loaded: badges and icons without size attributes
     }
     push({
       kind: "image",

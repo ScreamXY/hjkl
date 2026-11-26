@@ -78,11 +78,45 @@ public struct ReaderBlock: Codable, Hashable, Sendable {
         kind == .image ? (alt ?? "") : runs.map(\.text).joined()
     }
 
+    /// The image to show, or nil for images the reader skips (see `isUnshowableImage`).
     public var imageURL: URL? {
-        guard kind == .image, let src, let url = URL(string: src), ["http", "https"].contains(url.scheme?.lowercased()) else {
+        guard kind == .image, let src, let url = URL(string: src), ["http", "https"].contains(url.scheme?.lowercased()),
+              !Self.isUnshowableImage(url)
+        else {
             return nil
         }
         return url
+    }
+
+    /// Hosts that serve status badges ("build passing", "License: MIT").
+    static let badgeHosts: Set<String> = ["img.shields.io", "badgen.net", "flat.badgen.net", "badge.fury.io", "badges.gitter.im"]
+
+    /// SVG images (the app's image view cannot draw them) and status badges. As a page of
+    /// their own they showed only a broken-image icon, for example in GitHub READMEs.
+    static func isUnshowableImage(_ url: URL) -> Bool {
+        let original = githubProxyOriginal(url) ?? url
+        return original.pathExtension.lowercased() == "svg" || badgeHosts.contains(original.host()?.lowercased() ?? "")
+    }
+
+    /// GitHub shows README images through `camo.githubusercontent.com/<signature>/<hex>`,
+    /// where the last part is the original image URL in hexadecimal.
+    static func githubProxyOriginal(_ url: URL) -> URL? {
+        guard url.host()?.lowercased() == "camo.githubusercontent.com" else {
+            return nil
+        }
+        let hex = Array(url.lastPathComponent.utf8)
+        guard !hex.isEmpty, hex.count.isMultiple(of: 2) else {
+            return nil
+        }
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(hex.count / 2)
+        for index in stride(from: 0, to: hex.count, by: 2) {
+            guard let byte = UInt8(String(decoding: hex[index...index + 1], as: UTF8.self), radix: 16) else {
+                return nil
+            }
+            bytes.append(byte)
+        }
+        return String(bytes: bytes, encoding: .utf8).flatMap { URL(string: $0) }
     }
 
     /// The block's text with bold, italic, code and links as SwiftUI-friendly attributes.
@@ -177,6 +211,20 @@ public struct ReaderDocument: Codable, Hashable, Sendable {
 
     public var wordCount: Int {
         plainText.split(whereSeparator: \.isWhitespace).count
+    }
+
+    /// The line above the first article page: site · author · reading time. The author is left
+    /// out when it only repeats the site name, as on many personal blogs.
+    public func headerLine(fallbackSiteName: String?) -> String {
+        let site = [siteName, fallbackSiteName]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
+        var author = byline?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let name = author, name.isEmpty || site.map({ Self.headerKey($0) == Self.headerKey(name) }) == true {
+            author = nil
+        }
+        let minutes = max(1, wordCount / 230)
+        return [site, author, "\(minutes) min read"].compactMap { $0 }.joined(separator: " · ")
     }
 
     public var leadImageURL: URL? {

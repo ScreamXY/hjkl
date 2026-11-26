@@ -114,12 +114,7 @@ struct StoryPager: View {
     }
 
     private var readerHeader: String? {
-        guard let document = content.document else {
-            return nil
-        }
-        let minutes = max(1, document.wordCount / 230)
-        let parts = [document.siteName ?? story.domain, document.byline, "\(minutes) min read"].compactMap { $0 }
-        return parts.joined(separator: " · ")
+        content.document?.headerLine(fallbackSiteName: story.domain)
     }
 
     private func pages(for size: CGSize) -> [ReaderPage] {
