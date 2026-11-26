@@ -3,12 +3,16 @@ import SwiftUI
 /// A paging scroll view with one page per screen, used for stories (vertical), story pages
 /// (horizontal), comment threads (vertical) and the comments in a thread (horizontal).
 ///
-/// The pager works out the page on screen from the scroll offset (offset ÷ page size) and writes
-/// it to `position` when the scroll comes to rest. It does not use `scrollPosition(id:)`: in the
-/// horizontal pagers, which sit inside the vertical one, SwiftUI finds no scroll targets and
-/// reports nil after every swipe, so the page dots stayed on the first page.
-/// When code changes `position` (keys, "load more", launch arguments), the pager scrolls there
-/// through `ScrollViewReader`. After a rotation or a resized window it puts the same page back.
+/// `position` is the source of truth. Only a scroll changes it: when a swipe (or an animated
+/// jump) comes to rest, the pager works out the page from the scroll offset (offset ÷ page size)
+/// and writes it to `position`. When the offset changes for any other reason (a rotation, a
+/// resized window, new content), the pager scrolls `position` back on screen. When code changes
+/// `position` (keys, "load more", launch arguments), the pager scrolls there through
+/// `ScrollViewReader`.
+///
+/// It does not use `scrollPosition(id:)`: in the horizontal pagers, which sit inside the
+/// vertical one, SwiftUI finds no scroll targets and reports nil after every swipe, so the page
+/// dots stayed on the first page.
 struct Pager<Page: View>: View {
     let axis: Axis
     let ids: [Int]
@@ -36,16 +40,16 @@ struct Pager<Page: View>: View {
                 PagerOffset(geometry, axis: axis)
             } action: { old, new in
                 offsetIndex = new.index
-                if new.pageLength != old.pageLength {
-                    restore(scroller)
-                } else if new.index != old.index, !isScrolling {
-                    commit()
+                if !isScrolling, new != old {
+                    // After a size change the old offset points between pages: always realign.
+                    scroll(scroller, to: position, realign: new.pageLength != old.pageLength)
                 }
             }
             .onScrollPhaseChange { old, new in
                 isScrolling = new.isScrolling
-                // SwiftUI also calls this once at the start (idle → idle). Committing then would
-                // overwrite a start page that the pager has not scrolled to yet.
+                // Only the end of a scroll commits. SwiftUI also calls this once at the start
+                // (idle → idle); committing then would overwrite a start page that the pager has
+                // not scrolled to yet.
                 if old.isScrolling, !new.isScrolling {
                     commit()
                 }
@@ -79,23 +83,13 @@ struct Pager<Page: View>: View {
         position = ids[offsetIndex]
     }
 
-    private func scroll(_ scroller: ScrollViewProxy, to id: Int?) {
-        guard let id, let index = ids.firstIndex(of: id), index != offsetIndex else {
+    /// Scrolls to the page `id`, unless the offset already points at it. `realign` also scrolls
+    /// when it does, to fix an offset that sits between pages.
+    private func scroll(_ scroller: ScrollViewProxy, to id: Int?, realign: Bool = false) {
+        guard let id, let index = ids.firstIndex(of: id), realign || index != offsetIndex else {
             return
         }
-        scroller.scrollTo(id, anchor: anchor)
-    }
-
-    /// The page size changed (rotation, window size): the old offset now points between pages.
-    private func restore(_ scroller: ScrollViewProxy) {
-        guard let id = position, ids.contains(id) else {
-            return
-        }
-        scroller.scrollTo(id, anchor: anchor)
-    }
-
-    private var anchor: UnitPoint {
-        axis == .vertical ? .top : .leading
+        scroller.scrollTo(id, anchor: axis == .vertical ? .top : .leading)
     }
 }
 
