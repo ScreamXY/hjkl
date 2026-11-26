@@ -102,6 +102,15 @@ final class PagerUITests: XCTestCase {
         expect(story: 2)
     }
 
+    /// The keyboard button is only on iPad (regular width).
+    func testShortcutsButtonOpensTheSheet() throws {
+        try launch(readyWhen: .storyShown)
+        let button = app.buttons["Keyboard shortcuts"]
+        try XCTSkipUnless(button.exists, "No keyboard button on this device")
+        button.tap()
+        XCTAssertTrue(app.navigationBars["Keyboard"].waitForExistence(timeout: 5), "the button opens the keyboard shortcuts")
+    }
+
     func testRotationKeepsPage() throws {
         try launch(readyWhen: .firstStoryHasArticle)
         app.swipeLeft()

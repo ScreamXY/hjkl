@@ -202,7 +202,9 @@ struct FeedHeader: View {
                 Spacer(minLength: 0)
 
                 if sizeClass == .regular {
-                    Button("Keyboard shortcuts", systemImage: "keyboard") {
+                    // Not the "keyboard" symbol: with it, this glass button got no taps on the
+                    // iPad Pro 11-inch in portrait (13-inch and landscape were fine).
+                    Button("Keyboard shortcuts", systemImage: "command") {
                         showsShortcuts = true
                     }
                     .labelStyle(.iconOnly)
