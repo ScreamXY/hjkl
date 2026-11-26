@@ -1,0 +1,71 @@
+{
+ "author": "alanwong",
+ "children": [
+  {
+   "author": "dang",
+   "children": [],
+   "created_at": "2026-11-23T16:19:05.000Z",
+   "created_at_i": 1795450745,
+   "id": 50614366,
+   "parent_id": 50611588,
+   "points": null,
+   "story_id": 50611588,
+   "text": "Comments moved to <a href=\"https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50611576\">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50611576</a>, which was posted a bit earlier. Also, we generally prefer the best available third party article to corporate press releases*, since the latter usually omit relevant information.<p>* <a href=\"https:&#x2F;&#x2F;hn.algolia.com&#x2F;?dateRange=all&amp;page=0&amp;prefix=true&amp;sort=byDate&amp;type=comment&amp;query=corporate%20press%20release%20by:dang\" rel=\"nofollow\">https:&#x2F;&#x2F;hn.algolia.com&#x2F;?dateRange=all&amp;page=0&amp;prefix=true&amp;sor...</a>",
+   "title": null,
+   "type": "comment",
+   "url": null
+  },
+  {
+   "author": "tornikeo",
+   "children": [],
+   "created_at": "2026-11-23T17:35:35.000Z",
+   "created_at_i": 1795455335,
+   "id": 50615778,
+   "parent_id": 50611588,
+   "points": null,
+   "story_id": 50611588,
+   "text": "One must imagine Dario gnashing his teeth",
+   "title": null,
+   "type": "comment",
+   "url": null
+  },
+  {
+   "author": "morningbrew",
+   "children": [],
+   "created_at": "2026-11-23T17:51:37.000Z",
+   "created_at_i": 1795456297,
+   "id": 50616054,
+   "parent_id": 50611588,
+   "points": null,
+   "story_id": 50611588,
+   "text": "Good decision, he did nothing wrong!!!",
+   "title": null,
+   "type": "comment",
+   "url": null
+  },
+  {
+   "author": "nickalaso",
+   "children": [],
+   "created_at": "2026-11-23T18:28:45.000Z",
+   "created_at_i": 1795458525,
+   "id": 50616629,
+   "parent_id": 50611588,
+   "points": null,
+   "story_id": 50611588,
+   "text": "I&#x27;m in a good mood today :)",
+   "title": null,
+   "type": "comment",
+   "url": null
+  }
+ ],
+ "created_at": "2026-11-23T14:01:23.000Z",
+ "created_at_i": 1795442483,
+ "id": 50611588,
+ "parent_id": null,
+ "points": 1714,
+ "story_id": 50611588,
+ "text": null,
+ "title": "Jensen Huang Reinstated as Nvidia CEO",
+ "type": "story",
+ "url": "https://nvidianews.nvidia.com/news/nvidia-board-reinstates-jensen-huang-as-president-ceo-and-board-director"
+}

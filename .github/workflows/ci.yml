@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    # Only confirmed non-inputs are excluded; shipped content and unknown paths run.
+    paths-ignore:
+      - "README.md"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - "SECURITY.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/PULL_REQUEST_TEMPLATE*"
+      - ".github/CODEOWNERS"
+      - ".vscode/**"
+    branches: [main]
+  pull_request:
+    # Only confirmed non-inputs are excluded; shipped content and unknown paths run.
+    paths-ignore:
+      - "README.md"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - "SECURITY.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/PULL_REQUEST_TEMPLATE*"
+      - ".github/CODEOWNERS"
+      - ".vscode/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Core tests and Release builds
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      # Local development uses Xcode 27; CI also proves the code still builds with Xcode 26.6.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify toolchain
+        run: xcodebuild -version
+      - name: Core tests
+        timeout-minutes: 4
+        run: swift test
+      - name: Check generated project is current
+        timeout-minutes: 3
+        run: scripts/xcodegen.sh --check
+      - name: Compile Release for iOS
+        timeout-minutes: 5
+        run: >-
+          xcodebuild -project Hjkl.xcodeproj -scheme Hjkl -configuration Release
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ci
+          CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Compile Release for macOS
+        timeout-minutes: 5
+        run: >-
+          xcodebuild -project Hjkl.xcodeproj -scheme Hjkl -configuration Release
+          -destination 'generic/platform=macOS' -derivedDataPath build/ci
+          CODE_SIGNING_ALLOWED=NO build -quiet

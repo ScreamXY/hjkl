@@ -1,0 +1,58 @@
+{
+ "hits": [
+  {
+   "_tags": [
+    "story",
+    "author_Kotlopou",
+    "story_50646108",
+    "front_page"
+   ],
+   "author": "Kotlopou",
+   "children": [
+    50646116,
+    50646215,
+    50646310,
+    50646311,
+    50646316
+   ],
+   "created_at": "2026-11-25T19:11:27Z",
+   "created_at_i": 1795633887,
+   "num_comments": 1613,
+   "objectID": "50646108",
+   "points": 1773,
+   "story_id": 50646108,
+   "story_text": "See also <i>The matrix multiplication exponent is nine fourths [pdf]</i> - <a href=\"https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50637220\">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50637220</a>",
+   "title": "Holy shit holy shit holy shit holy shit: The magnitude of what\u2019s now happening",
+   "updated_at": "2026-11-26T15:16:30Z",
+   "url": "https://scottaaronson.blog/?p=10379"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_lxhrstn",
+    "story_50644817",
+    "front_page"
+   ],
+   "author": "lxhrstn",
+   "children": [
+    50644863,
+    50644888,
+    50644939,
+    50644952,
+    50644964
+   ],
+   "created_at": "2026-11-25T17:18:26Z",
+   "created_at_i": 1795627106,
+   "num_comments": 667,
+   "objectID": "50644817",
+   "points": 1551,
+   "story_id": 50644817,
+   "title": "1Password Security Incident",
+   "updated_at": "2026-11-26T15:14:28Z",
+   "url": "https://1password.com/blog/update-on-nov-2026-security-incident"
+  }
+ ],
+ "page": 0,
+ "nbPages": 1,
+ "hitsPerPage": 2
+}

@@ -1,0 +1,19 @@
+# Xcode — the generated Hjkl.xcodeproj is committed (see project.yml); user state is not.
+xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+*.xcresult
+*.hmap
+*.ipa
+*.dSYM.zip
+build/
+
+# SPM
+.build/
+.swiftpm/
+
+# Local scratch derived data
+.derived-data/
+
+# macOS
+.DS_Store

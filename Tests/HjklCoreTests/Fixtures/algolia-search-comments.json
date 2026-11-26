@@ -1,0 +1,41 @@
+{
+ "hits": [
+  {
+   "_tags": [
+    "comment",
+    "author_dahcryn",
+    "story_50654289"
+   ],
+   "author": "dahcryn",
+   "comment_text": "would love to see integration with something like Mistral or so.<p>Modern day office suites should have at least some form of AI assistance built-in imho. Not necessarily copilot, but I&#x27;ll take crappy word with crappy copilot over non-crappy word alternative I&#x27;m afraid",
+   "created_at": "2026-11-26T15:16:04Z",
+   "created_at_i": 1795706164,
+   "objectID": "50656174",
+   "parent_id": 50654289,
+   "story_id": 50654289,
+   "story_title": "Euro-Office comes to your desktop with the Nextcloud Office Desktop app",
+   "story_url": "https://nextcloud.com/blog/euro-office-comes-to-your-desktop-with-the-nextcloud-office-desktop-app/",
+   "updated_at": "2026-11-26T15:16:15Z"
+  },
+  {
+   "_tags": [
+    "comment",
+    "author__override",
+    "story_50655664"
+   ],
+   "author": "_override",
+   "comment_text": "In my country we just call that Friday &#x2F;s",
+   "created_at": "2026-11-26T15:15:49Z",
+   "created_at_i": 1795706149,
+   "objectID": "50656173",
+   "parent_id": 50656045,
+   "story_id": 50655664,
+   "story_title": "Tell HN: Happy Thanksgiving",
+   "updated_at": "2026-11-26T15:16:15Z"
+  }
+ ],
+ "nbHits": 38391452,
+ "page": 0,
+ "nbPages": 1,
+ "hitsPerPage": 2
+}
