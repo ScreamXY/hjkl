@@ -88,6 +88,22 @@ import Testing
         ])
         #expect(document.bodyBlocks.map(\.plainText) == ["The story starts.", "Emma Roth"])
     }
+
+    @Test func dropsALeadingByLine() {
+        // Readability took "Emma Roth" from the page metadata and kept the visible "By" line.
+        let document = ReaderDocument(title: "Big News", byline: "Emma Roth", blocks: [
+            ReaderBlock(kind: .paragraph, runs: [TextRun(text: "By  Emma Roth")]),
+            ReaderBlock(kind: .paragraph, runs: [TextRun(text: "by: EMMA ROTH.")]),
+            ReaderBlock(kind: .paragraph, runs: [TextRun(text: "By Emma Roth and the team, who wrote this.")]),
+        ])
+        #expect(document.bodyBlocks.map(\.plainText) == ["By Emma Roth and the team, who wrote this."])
+
+        let bylineWithBy = ReaderDocument(title: nil, byline: "By Emma Roth", blocks: [
+            ReaderBlock(kind: .paragraph, runs: [TextRun(text: "Emma Roth")]),
+            ReaderBlock(kind: .paragraph, runs: [TextRun(text: "Text.")]),
+        ])
+        #expect(bylineWithBy.bodyBlocks.map(\.plainText) == ["Text."])
+    }
 }
 
 @Suite struct SummaryPromptTests {

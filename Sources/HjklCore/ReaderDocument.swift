@@ -155,12 +155,24 @@ public struct ReaderDocument: Codable, Hashable, Sendable {
     }
 
     /// The blocks to page through: without leading blocks that only repeat the title or the
-    /// byline, which Readability sometimes keeps from the page header.
+    /// byline, which Readability sometimes keeps from the page header. "By Emma Roth" repeats
+    /// the byline "Emma Roth": Readability takes the byline from the page's metadata and then
+    /// leaves the visible byline line in the article.
     public var bodyBlocks: [ReaderBlock] {
-        let repeats = Set([title, byline].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        let repeats = Set([title, byline].compactMap { $0.map(Self.headerKey) }.filter { !$0.isEmpty })
         return Array(blocks.drop { block in
-            block.kind != .image && repeats.contains(block.plainText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+            block.kind != .image && repeats.contains(Self.headerKey(block.plainText))
         })
+    }
+
+    /// Text for comparing header lines: lowercased, single spaces, without a leading "by" and
+    /// without punctuation at the ends.
+    static func headerKey(_ text: String) -> String {
+        var words = text.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        if words.first?.trimmingCharacters(in: .punctuationCharacters) == "by" {
+            words.removeFirst()
+        }
+        return words.joined(separator: " ").trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
     }
 
     public var wordCount: Int {
