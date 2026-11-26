@@ -44,8 +44,14 @@ final class CommentsModel {
         await load()
     }
 
+    /// HN's own count, the same number as on the comments button in the feed. Counting the
+    /// loaded tree gave other numbers: Algolia can lag behind HN by a few comments. The tree
+    /// is only counted when the story has no count (comments from the Comments feed).
     var commentCount: Int {
-        comments?.reduce(0) { $0 + 1 + $1.descendantCount } ?? story.commentCount ?? 0
+        if let count = story.commentCount, count > 0 {
+            return count
+        }
+        return comments.map(CommentTree.readableCount) ?? 0
     }
 
     func thread(_ id: Int) -> (thread: CommentThread, index: Int)? {

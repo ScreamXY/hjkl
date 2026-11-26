@@ -11,9 +11,10 @@ public struct Comment: Identifiable, Hashable, Sendable {
     /// Deleted or flagged comments keep their place when they have replies.
     public var isRemoved: Bool { author == nil || textHTML == nil }
 
-    /// All replies below this comment, at any depth.
+    /// The replies below this comment, at any depth. Removed comments that stay only as
+    /// placeholders for their replies are not counted, like on HN.
     public var descendantCount: Int {
-        replies.reduce(0) { $0 + 1 + $1.descendantCount }
+        CommentTree.readableCount(replies)
     }
 }
 
@@ -29,6 +30,13 @@ public struct CommentRow: Identifiable, Hashable, Sendable {
 }
 
 public enum CommentTree {
+    /// The comments someone can read, at any depth: removed placeholders are not counted.
+    public static func readableCount(_ comments: [Comment]) -> Int {
+        comments.reduce(0) { count, comment in
+            count + (comment.isRemoved ? 0 : 1) + readableCount(comment.replies)
+        }
+    }
+
     /// Builds display comments from Algolia's tree. Top-level comments follow HN's ranking
     /// (`rankedTopLevelIDs` from Firebase `kids`) when given; the rest stay oldest first.
     /// Removed comments without replies are dropped.

@@ -105,6 +105,13 @@ func fixture(_ name: String) throws -> Data {
         #expect(comments[0].descendantCount == 2)
     }
 
+    @Test func countsOnlyReadableComments() {
+        let comments = CommentTree.build(from: tree)
+        // 10, 11, 12 and 21; the removed 20 stays only as the parent of 21.
+        #expect(CommentTree.readableCount(comments) == 4)
+        #expect(comments[1].descendantCount == 1)
+    }
+
     @Test func flattensAndCollapses() {
         let comments = CommentTree.build(from: tree)
         let rows = CommentTree.rows(for: comments, collapsed: [])
