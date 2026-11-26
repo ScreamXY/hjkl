@@ -166,6 +166,9 @@ struct CommentsScreen: View {
                 }
             }
         }
+        // The pages are always dark, like the feed. Without this, the navigation bar follows the
+        // system: in light mode the title was black on the dark pages. The list follows the system.
+        .preferredColorScheme(layout == .pages ? .dark : nil)
         .task { await model.load() }
         .environment(\.openURL, OpenURLAction { url in
             webPage = IdentifiedURL(url: url)
