@@ -83,7 +83,9 @@ the website, `?` the list of shortcuts. See the README for the table.
   several rounds: Satsuma, Tangent, Kumquat, Scrollback, PgDn, Hotpath, Newline, Pfeiltaste,
   BildAb, Pfeil, Umbruch, Querlesen, Weiterlesen.
 - No app called exactly "hjkl" was found in the App Store (26 Nov 2026). "VimKey-arrow", a
-  keyboard extension, uses HJKL in its description.
+  keyboard extension, uses HJKL in its description. But App Store Connect reports the name "hjkl"
+  as already used (reserved by someone), so the store record is **hjkl: Tech News Reader**. The
+  home screen still shows "hjkl".
 - Never use "Hacker News" or "Y Combinator" in the name or icon; both are registered trademarks
   of Y Combinator. Subtitle idea: "Tech news, one story at a time".
 - Icon: the arrow-key cluster (an inverted T) with the keycaps labelled h, j, k, l. The j key

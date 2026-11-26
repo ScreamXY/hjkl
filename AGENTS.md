@@ -54,8 +54,15 @@ the product.
 - Keep artifacts short-lived (7 days or less), and release bundles limited to tags/manual runs. Cheap lint, type checks, deterministic tests and compilation remain automatic.
 - Release status lives in the Obsidian vault: `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Privat/Development/ScreamXY/` (`ScreamXY.md`, `TODO.md`). If unavailable, say so. Distinguish prepared files, published pages, CI results and hardware verification.
 
-Status (26 November 2026): prototype. No Xcode Cloud workflow, App Store record or TestFlight
-group exists for hjkl yet. Release scheme: `Hjkl`.
+Status (26 November 2026): prototype, iOS first.
+- Team `QC8483T34B` (Pascal Michael Schrei). Never use the POLYPOINT AG team (`L38ZPY74P8`), which
+  the same Apple ID can also see.
+- Bundle ID `ch.screamxy.hjkl` registered ("XC ch screamxy hjkl").
+- App Store Connect record: **hjkl: Tech News Reader**, Apple ID `6839692774`, SKU `hjkl-ios`,
+  English (U.S.), iOS only. The name "hjkl" alone is already taken in App Store Connect; the
+  home screen name stays "hjkl". The store name can change until the first App Store release.
+- TestFlight internal group "Internal" with automatic distribution and one tester.
+- Xcode Cloud workflow: not created yet (only possible in Xcode). Release scheme: `Hjkl`.
 
 ## Local validation required for relevant changes
 
