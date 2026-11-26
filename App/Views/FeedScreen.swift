@@ -18,8 +18,9 @@ struct FeedScreen: View {
     @State private var commentsStory: Story?
     @State private var webPage: IdentifiedURL?
     @State private var showsShortcuts = false
-    @State private var pendingG: Date?
-    @State private var visibleStory: Int?
+    @State private var showsSettings = false
+    @State private var keys = KeyInterpreter()
+    @State private var savedFeedback = 0
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -36,26 +37,28 @@ struct FeedScreen: View {
                 } else {
                     pager(insets: proxy.safeAreaInsets)
                 }
-                FeedHeader(model: model, showsShortcuts: $showsShortcuts)
+                FeedHeader(model: model, showsShortcuts: $showsShortcuts, showsSettings: $showsSettings)
                     .padding(.top, proxy.safeAreaInsets.top + 6)
                     .padding(.horizontal, 16)
                     .ignoresSafeArea(edges: .top)
             }
         }
         .task { await model.loadIfNeeded() }
-        .sheet(item: $commentsStory) { story in
-            CommentsSheet(story: story)
-        }
+        .commentsPresentation(item: $commentsStory)
         .sheet(item: $webPage) { page in
             WebSheet(url: page.url)
         }
         .sheet(isPresented: $showsShortcuts) {
             ShortcutsSheet()
         }
+        .sheet(isPresented: $showsSettings) {
+            SettingsView()
+        }
         .environment(\.openURL, OpenURLAction { url in
             webPage = IdentifiedURL(url: url)
             return .handled
         })
+        .sensoryFeedback(.success, trigger: savedFeedback)
         .focusable()
         .focused($isFocused)
         .focusEffectDisabled()
@@ -69,6 +72,7 @@ struct FeedScreen: View {
                 commentsStory = story.discussionStory
             }
             showsShortcuts = DebugLaunch.showsShortcuts
+            showsSettings = DebugLaunch.showsSettings
         }
         #endif
         .onKeyPress(phases: [.down, .repeat], action: handleKey)
@@ -82,44 +86,17 @@ struct FeedScreen: View {
             openComments: { commentsStory = $0.discussionStory },
             openWeb: { webPage = IdentifiedURL(url: $0) }
         )
-        return ScrollViewReader { scroller in
-            ScrollView(.vertical) {
-                LazyVStack(spacing: 0) {
-                    ForEach(model.stories) { story in
-                        StoryPager(model: model, content: model.content(for: story), insets: insets, actions: actions)
-                            .containerRelativeFrame([.horizontal, .vertical])
-                            .id(story.id)
-                    }
-                    CaughtUpPage(model: model)
-                        .containerRelativeFrame([.horizontal, .vertical])
-                        .id(FeedModel.endID)
-                }
-                .scrollTargetLayout()
+        return Pager(axis: .vertical, ids: model.stories.map(\.id) + [FeedModel.endID], position: $model.currentID) { id in
+            if let story = model.stories.first(where: { $0.id == id }) {
+                StoryPager(model: model, content: model.content(for: story), insets: insets, actions: actions)
+            } else {
+                CaughtUpPage(model: model)
             }
-            .scrollTargetBehavior(.paging)
-            .scrollPosition(id: $visibleStory)
-            .scrollIndicators(.hidden)
-            .scrollEdgeEffectHidden(true, for: .all)
-            .ignoresSafeArea()
-            // Swipes write `visibleStory`; keys, "load more" and launch arguments write the model.
-            .onChange(of: visibleStory) { _, id in
-                if let id, id != model.currentID {
-                    model.currentID = id
-                }
-            }
-            .onChange(of: model.currentID) { _, id in
-                if let id, id != visibleStory {
-                    scroller.scrollTo(id, anchor: .top)
-                    visibleStory = id
-                }
-                model.storyDidAppear(id)
-            }
-            .task {
-                if let id = model.currentID, id != visibleStory {
-                    scroller.scrollTo(id, anchor: .top)
-                    visibleStory = id
-                }
-            }
+        }
+        .scrollEdgeEffectHidden(true, for: .all)
+        .ignoresSafeArea()
+        .onChange(of: model.currentID) { _, id in
+            model.storyDidAppear(id)
         }
     }
 
@@ -140,74 +117,55 @@ struct FeedScreen: View {
     // MARK: Keyboard
 
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
-        let shift = press.modifiers.contains(.shift)
-        switch press.key {
-        case .downArrow, .pageDown:
-            model.moveStory(by: 1)
-            return .handled
-        case .upArrow, .pageUp:
-            model.moveStory(by: -1)
-            return .handled
-        case .space:
-            model.moveStory(by: shift ? -1 : 1)
-            return .handled
-        case .leftArrow:
-            model.movePage(by: -1)
-            return .handled
-        case .rightArrow:
-            model.movePage(by: 1)
-            return .handled
-        case .home:
-            model.moveToPage(atStart: true)
-            return .handled
-        case .end:
-            model.moveToPage(atStart: false)
-            return .handled
-        default:
-            break
-        }
-        guard press.modifiers.subtracting(.shift).isEmpty else {
+        guard let command = keys.command(for: press) else {
             return .ignored
         }
-        switch press.characters {
-        case "j":
-            model.moveStory(by: 1)
-        case "k":
-            model.moveStory(by: -1)
-        case "h":
-            model.movePage(by: -1)
-        case "l":
-            model.movePage(by: 1)
-        case "0", "^":
-            model.moveToPage(atStart: true)
-        case "$":
-            model.moveToPage(atStart: false)
-        case "G":
-            model.moveToStory(atStart: false)
-        case "g":
-            // Vim's "gg": two g presses jump to the first story.
-            if let pendingG, Date.now.timeIntervalSince(pendingG) < 0.8 {
-                model.moveToStory(atStart: true)
-                self.pendingG = nil
-            } else {
-                pendingG = .now
-            }
-        case "c":
+        switch command {
+        case .next: model.moveStory(by: 1)
+        case .previous: model.moveStory(by: -1)
+        case .first: model.moveToStory(atStart: true)
+        case .last: model.moveToStory(atStart: false)
+        case .nextPage: model.movePage(by: 1)
+        case .previousPage: model.movePage(by: -1)
+        case .firstPage: model.moveToPage(atStart: true)
+        case .lastPage: model.moveToPage(atStart: false)
+        case .character("g"): break
+        case .character("c"):
             if let story = model.currentStory {
                 commentsStory = story.discussionStory
             }
-        case "o":
+        case .character("o"):
             if let story = model.currentStory {
                 webPage = IdentifiedURL(url: story.url ?? story.discussionURL)
             }
-        case "r":
+        case .character("s"):
+            if let story = model.currentStory, model.toggleSaved(story) {
+                savedFeedback += 1
+            }
+        case .character("r"):
             Task { await model.reload() }
-        case "?":
+        case .character("?"):
             showsShortcuts = true
-        default:
+        case .character:
             return .ignored
         }
         return .handled
+    }
+}
+
+extension View {
+    /// Comments fill the screen on iPhone and iPad, so their pager feels like the feed.
+    /// On the Mac they open in a large sheet.
+    func commentsPresentation(item: Binding<Story?>) -> some View {
+        #if os(iOS)
+        fullScreenCover(item: item) { story in
+            CommentsScreen(story: story)
+        }
+        #else
+        sheet(item: item) { story in
+            CommentsScreen(story: story)
+        }
+        #endif
     }
 }
 
@@ -215,6 +173,7 @@ struct FeedScreen: View {
 struct FeedHeader: View {
     let model: FeedModel
     @Binding var showsShortcuts: Bool
+    @Binding var showsSettings: Bool
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -249,6 +208,14 @@ struct FeedHeader: View {
                     .buttonStyle(.glass)
                     .buttonBorderShape(.circle)
                 }
+                #if os(iOS)
+                Button("Settings", systemImage: "gearshape") {
+                    showsSettings = true
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                #endif
                 Button("Refresh", systemImage: "arrow.clockwise") {
                     Task { await model.reload() }
                 }

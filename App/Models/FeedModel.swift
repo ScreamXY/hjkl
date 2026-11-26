@@ -37,6 +37,7 @@ final class FeedModel {
     @ObservationIgnored private var contents: [Int: StoryContent] = [:]
     @ObservationIgnored private var pastPage = 0
     @ObservationIgnored private var showsSeenStories = false
+    @ObservationIgnored private var loadedSavedVersion = -1
 
     private var services: Services { .shared }
 
@@ -48,7 +49,7 @@ final class FeedModel {
     // MARK: Loading
 
     func loadIfNeeded() async {
-        if phase == .idle {
+        if phase == .idle || (feed == .saved && loadedSavedVersion != services.saved.version) {
             await reload()
         }
     }
@@ -76,6 +77,12 @@ final class FeedModel {
     private func firstBatch() async throws -> [Story] {
         let client = services.client
         switch feed {
+        case .saved:
+            loadedSavedVersion = services.saved.version
+            canLoadMore = false
+            hiddenSeenCount = 0
+            refreshSavedStories()
+            return services.saved.list.stories
         case .past:
             pastPage = 0
             let result = try await client.stories(on: day, page: 0, perPage: Self.batchSize)
@@ -89,7 +96,7 @@ final class FeedModel {
             return comments
         default:
             let ids = try await client.ids(for: feed)
-            queue = FeedQueue(ids: ids, seen: services.seen.list.all, hideSeen: feed.hidesSeenStories && !showsSeenStories)
+            queue = FeedQueue(ids: ids, seen: services.seen.list.all, hideSeen: feed.hidesSeenStories && Preferences.skipsSeenStories && !showsSeenStories)
             hiddenSeenCount = queue.hiddenSeenCount
             let batch = await client.stories(queue.next(Self.batchSize))
             canLoadMore = !queue.isEmpty
@@ -116,6 +123,8 @@ final class FeedModel {
                 let oldest = stories.last.map { Int($0.date.timeIntervalSince1970) }
                 more = try await client.latestComments(before: oldest, count: Self.batchSize)
                 canLoadMore = !more.isEmpty
+            case .saved:
+                return
             default:
                 more = await client.stories(queue.next(Self.batchSize))
                 canLoadMore = !queue.isEmpty
@@ -171,6 +180,31 @@ final class FeedModel {
                 }
             }
         }
+    }
+
+    /// Updates points and comment counts of saved stories without moving anything on screen.
+    private func refreshSavedStories() {
+        let ids = services.saved.list.stories.map(\.id)
+        guard !ids.isEmpty else {
+            return
+        }
+        Task {
+            let fresh = await services.client.stories(ids)
+            services.saved.refresh(with: fresh)
+            let byID = Dictionary(fresh.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            stories = stories.map { byID[$0.id] ?? $0 }
+        }
+    }
+
+    // MARK: Saving
+
+    func isSaved(_ story: Story) -> Bool {
+        services.saved.isSaved(story.id)
+    }
+
+    @discardableResult
+    func toggleSaved(_ story: Story) -> Bool {
+        services.saved.toggle(story)
     }
 
     // MARK: Navigation (gestures, arrow keys, vim keys)

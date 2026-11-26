@@ -1,4 +1,9 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 /// The horizontal pages of one story, like an Instagram carousel:
 /// cover → TL;DR → article pages → top comments.
@@ -16,50 +21,21 @@ struct StoryPager: View {
     let insets: EdgeInsets
     let actions: StoryActions
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// The page the scroll view shows. Swipes write it; keys and launch arguments move the
-    /// scroll view through `ScrollViewReader`, which also works for a start page other than 0.
-    @State private var visiblePage: Int?
 
     private var story: Story { content.story }
-    private var wantedPage: Int { model.pageIndex[story.id] ?? 0 }
 
     var body: some View {
         GeometryReader { proxy in
             let readerPages = pages(for: proxy.size)
             let items = items(readerPageCount: readerPages.count)
             ZStack(alignment: .bottom) {
-                ScrollViewReader { scroller in
-                    ScrollView(.horizontal) {
-                        LazyHStack(spacing: 0) {
-                            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                                page(item, readerPages: readerPages)
-                                    .containerRelativeFrame([.horizontal, .vertical])
-                                    .id(index)
-                            }
-                        }
-                        .scrollTargetLayout()
-                    }
-                    .scrollTargetBehavior(.paging)
-                    .scrollPosition(id: $visiblePage)
-                    .scrollIndicators(.hidden)
-                    .onChange(of: visiblePage) { _, page in
-                        if let page, page != wantedPage {
-                            model.pageIndex[story.id] = page
-                        }
-                    }
-                    .onChange(of: wantedPage) { _, page in
-                        scroll(scroller, to: page, count: items.count)
-                    }
-                    .onChange(of: items.count) { _, count in
-                        scroll(scroller, to: wantedPage, count: count)
-                    }
-                    .task {
-                        scroll(scroller, to: wantedPage, count: items.count)
-                    }
+                Pager(axis: .horizontal, ids: Array(items.indices), position: pageBinding) { index in
+                    page(items[index], readerPages: readerPages)
                 }
 
                 StoryActionBar(
-                    story: story,
+                    model: model,
+                    content: content,
                     pageCount: items.count,
                     pageIndex: model.pageIndex[story.id] ?? 0,
                     actions: actions
@@ -73,6 +49,14 @@ struct StoryPager: View {
             }
         }
         .background(Color.black)
+    }
+
+    private var pageBinding: Binding<Int?> {
+        let id = story.id
+        return Binding(
+            get: { model.pageIndex[id] ?? 0 },
+            set: { model.pageIndex[id] = $0 ?? 0 }
+        )
     }
 
     private func items(readerPageCount: Int) -> [Item] {
@@ -151,15 +135,6 @@ struct StoryPager: View {
             .pages(for: document.bodyBlocks)
         }
     }
-
-    private func scroll(_ scroller: ScrollViewProxy, to page: Int, count: Int) {
-        let target = min(page, max(count - 1, 0))
-        guard target != (visiblePage ?? 0) else {
-            return
-        }
-        scroller.scrollTo(target, anchor: .leading)
-        visiblePage = target
-    }
 }
 
 /// Where text goes on a page: below the header, above the action bar, in a readable column.
@@ -180,10 +155,15 @@ struct ReaderLayout {
 
 /// Comments, page dots, share and "open website" — always in the same place.
 struct StoryActionBar: View {
-    let story: Story
+    let model: FeedModel
+    let content: StoryContent
     let pageCount: Int
     let pageIndex: Int
     let actions: StoryActions
+    @State private var savedFeedback = 0
+
+    private var story: Story { content.story }
+    private var isSaved: Bool { model.isSaved(story) }
 
     var body: some View {
         GlassEffectContainer(spacing: 10) {
@@ -199,16 +179,24 @@ struct StoryActionBar: View {
                     .accessibilityLabel("Comments")
                 }
 
+                Button {
+                    if model.toggleSaved(story) {
+                        savedFeedback += 1
+                    }
+                } label: {
+                    Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(isSaved ? "Remove from Saved" : "Save")
+                .sensoryFeedback(.success, trigger: savedFeedback)
+
                 Spacer(minLength: 0)
                 PageDots(count: pageCount, index: pageIndex)
                 Spacer(minLength: 0)
 
-                ShareLink(item: story.kind == .comment ? URL(string: "https://news.ycombinator.com/item?id=\(story.id)")! : story.shareURL) {
-                    Image(systemName: "square.and.arrow.up")
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel("Share")
+                ShareMenu(story: story, summary: content.shareableSummary)
 
                 Button {
                     actions.openWeb(story.url ?? story.discussionURL)
@@ -222,6 +210,60 @@ struct StoryActionBar: View {
             .frame(maxWidth: 720)
         }
         .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Share the article, the HN discussion, the TL;DR, or copy the link.
+struct ShareMenu: View {
+    let story: Story
+    var summary: String?
+
+    var body: some View {
+        Menu {
+            if story.kind == .comment {
+                ShareLink(item: commentURL, subject: Text(story.storyTitle ?? "Comment"), preview: SharePreview("Comment by \(story.author ?? "someone")")) {
+                    Label("Share comment", systemImage: "text.bubble")
+                }
+            } else if let url = story.url {
+                ShareLink(item: url, subject: Text(story.title), preview: SharePreview(story.title)) {
+                    Label("Share article", systemImage: "link")
+                }
+            }
+            ShareLink(item: story.discussionURL, subject: Text(story.discussionStory.title), preview: SharePreview("\(story.discussionStory.title) — discussion")) {
+                Label("Share HN discussion", systemImage: "bubble.left.and.bubble.right")
+            }
+            if let summary {
+                ShareLink(item: summary, subject: Text(story.title), preview: SharePreview("TL;DR: \(story.title)")) {
+                    Label("Share TL;DR", systemImage: "sparkles")
+                }
+            }
+            Divider()
+            Button("Copy link", systemImage: "doc.on.doc") {
+                Clipboard.copy(story.kind == .comment ? commentURL : story.shareURL)
+            }
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .accessibilityLabel("Share")
+    }
+
+    private var commentURL: URL {
+        URL(string: "https://news.ycombinator.com/item?id=\(story.id)")!
+    }
+}
+
+enum Clipboard {
+    @MainActor
+    static func copy(_ url: URL) {
+        #if canImport(UIKit)
+        UIPasteboard.general.url = url
+        #else
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        #endif
     }
 }
 

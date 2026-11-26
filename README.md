@@ -11,17 +11,21 @@ every list has an end.
 - **Up / down:** the next or previous story.
 - **Left / right:** the pages of the story, like a carousel. The cover (with the site's own preview
   image), an on-device TL;DR, the article as book-like pages, and the top comments.
-- **Comments:** one tap opens the whole thread in a sheet. Tap a comment to collapse it.
+- **Comments:** one tap opens them full screen, and they page the same way. Up/down for the next
+  top-level thread, left/right through its replies. Each reply shows whom it answers. A classic
+  threaded list is one tap away.
+- **Saved stories:** tap the bookmark (or press `s`); the Saved feed keeps them on the device.
+- **Sharing:** share the article, the HN discussion, a comment, or the TL;DR as text.
 - **Finite feed:** 30 stories per batch, then "You're all caught up". You choose to load more.
-  Stories you have seen are skipped next time.
+  Stories you have seen are skipped next time (a setting, on by default).
 - **Keyboard first on iPad and Mac:** arrows, PgUp/PgDn, Home/End, and Vim keys. That is the name.
 
 Read-only. No login, no account, no tracking, no ads.
 
 ## Feeds
 
-Top, New, Ask, Show, Past (best stories of a day), Jobs and Comments (newest comments on the site).
-On iPhone the first four are tabs and the rest are under "More". On iPad and Mac all of them are in
+Top, New, Ask, Show, Saved, Past (best stories of a day), Jobs and Comments (newest comments on
+the site). On iPhone the first four are tabs and the rest are under "More". On iPad and Mac all of them are in
 the tab bar or sidebar.
 
 ## Keyboard
@@ -33,11 +37,14 @@ the tab bar or sidebar.
 | `g g` / `G`             | First / last story        |
 | `→` `l` / `←` `h`       | Next / previous page      |
 | `Home` `0` / `End` `$`  | First / last page         |
-| `c`                     | Comments                  |
-| `n`                     | Next thread (in comments) |
-| `o`                     | Open website              |
-| `r`                     | Refresh                   |
-| `?`                     | Show all shortcuts        |
+| `c`                          | Comments                  |
+| `s`                          | Save or unsave the story  |
+| `o`                          | Open website              |
+| `r`                          | Refresh                   |
+| `?`                          | Show all shortcuts        |
+
+In comments the same keys move between threads (`↓` `↑` `j` `k`) and replies (`→` `←` `l` `h`);
+`t` switches between pages and list, `o` opens the comment on Hacker News.
 
 ## How it works
 

@@ -315,10 +315,10 @@ struct CaughtUpPage: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Image(systemName: "checkmark.circle")
+            Image(systemName: model.feed == .saved && model.stories.isEmpty ? "bookmark" : "checkmark.circle")
                 .font(.system(size: 64, weight: .light))
                 .foregroundStyle(Color.hnOrange)
-            Text("You're all caught up")
+            Text(title)
                 .font(.title.weight(.bold))
             Text(summary)
                 .font(.callout)
@@ -362,8 +362,17 @@ struct CaughtUpPage: View {
         .environment(\.colorScheme, .dark)
     }
 
+    private var title: String {
+        model.feed == .saved && model.stories.isEmpty ? "Nothing saved yet" : "You're all caught up"
+    }
+
     private var summary: String {
         let count = model.stories.count
+        if model.feed == .saved {
+            return count == 0
+                ? "Tap the bookmark on a story, or press s, to keep it here."
+                : "That was all \(count) saved \(count == 1 ? "story" : "stories")."
+        }
         let unit = model.feed == .comments ? "comments" : "stories"
         return "That was \(count) \(unit) in \(model.feed.title).\nTake a break, or keep going on purpose."
     }

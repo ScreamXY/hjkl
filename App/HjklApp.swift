@@ -5,6 +5,7 @@ struct HjklApp: App {
     init() {
         // Cover images and article images come from many sites; keep them around while scrolling.
         URLCache.shared = URLCache(memoryCapacity: 64 * 1_024 * 1_024, diskCapacity: 256 * 1_024 * 1_024)
+        Preferences.register()
     }
 
     var body: some Scene {
@@ -14,6 +15,12 @@ struct HjklApp: App {
         }
         #if os(macOS)
         .defaultSize(width: 1_100, height: 820)
+        #endif
+
+        #if os(macOS)
+        Settings {
+            SettingsView()
+        }
         #endif
     }
 }

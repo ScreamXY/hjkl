@@ -2,8 +2,8 @@ import Foundation
 
 /// One page in a vertical feed: a story, an Ask/Show/job post, or (in the Comments feed) a
 /// single comment with a link to its story.
-public struct Story: Identifiable, Hashable, Sendable {
-    public enum Kind: String, Hashable, Sendable {
+public struct Story: Identifiable, Hashable, Codable, Sendable {
+    public enum Kind: String, Hashable, Codable, Sendable {
         case story
         case ask
         case show

@@ -48,6 +48,20 @@ and hard to read on a phone. hjkl shows HN like a modern feed app.
    points about the article and about the comments. It runs on the device, it is private and it
    is free. The page only appears where Apple Intelligence is available.
 
+## Second round (26 November 2026, user decisions)
+
+- **Skip seen stories:** on by default, with a setting to turn it off and a button to forget
+  the seen list.
+- **Saved stories:** a bookmark in the action bar (`s` on a keyboard) and a Saved feed (under
+  More on iPhone). Stored on the device only.
+- **Sharing:** a share menu with the article, the HN discussion and the TL;DR as text, plus
+  "Copy link". Comments can be shared too.
+- **Comments page like the feed:** full screen, up/down for top-level threads, left/right for
+  the replies in each thread (depth first). A reply shows whom it answers and an excerpt of that
+  comment. Long comments are split into pages like articles. The classic list stays as a second
+  layout (`t` or the toolbar button; default set in Settings).
+- **TestFlight** after these features.
+
 ## The swipe-through of one story
 
 1. Cover: preview image, title, site, points, comments, author, age.
@@ -89,8 +103,8 @@ the website, `?` the list of shortcuts. See the README for the table.
 
 - Check the Mac app by hand; set up an Xcode Cloud workflow and TestFlight when the app is ready.
 - Icon Composer `.icon` file for real Liquid Glass icon layers.
-- Saved stories and a reading history.
-- Comment navigation with keys inside the sheet (`j`/`k` per comment).
+- A reading history.
+- iCloud sync for saved stories.
 - Daily edition: "today's 30", like a newspaper you can finish.
 - Search (Algolia) as a fifth tab with the search role.
 - A setting to turn off "skip seen stories".

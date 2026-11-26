@@ -31,7 +31,13 @@ the product.
 - Never put "Hacker News" or "Y Combinator" in the app name or icon. Both are registered
   trademarks. Describing the app as a reader "for Hacker News" in text is fine.
 - Debug builds take launch arguments for screenshots (`App/Debug/DebugLaunch.swift`): `-hjkl.feed`,
-  `-hjkl.story`, `-hjkl.page`, `-hjkl.comments YES`, `-hjkl.shortcuts YES`.
+  `-hjkl.story`, `-hjkl.page`, `-hjkl.comments YES`, `-hjkl.thread`, `-hjkl.threadPage`,
+  `-hjkl.shortcuts YES`, `-hjkl.settings YES`. Preferences can be set the same way, e.g.
+  `-skipSeenStories NO` or `-commentsLayout list`.
+- User data stays on the device: seen story ids in `UserDefaults`, saved stories in
+  `Application Support/saved-stories.json`. Settings keys live in `App/Models/Preferences.swift`.
+- Every pager (stories, story pages, comment threads, replies) uses `App/Views/Pager.swift`, and
+  every key binding goes through `KeyInterpreter`. Keep the feed and the comments consistent.
 - Product notes for ScreamXY apps live in the Obsidian vault at
   `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Privat/Development/ScreamXY/`. hjkl has
   no planning note there yet. If the vault is not on this machine, say so.

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// Shared, app-wide services and caches. Everything runs on the main actor; network work is
 /// awaited, so the UI never blocks.
@@ -9,6 +10,7 @@ final class Services {
     let client = HNClient()
     let summarizer = Summarizer()
     let seen = SeenStore()
+    let saved = SavedStore()
     private let extractor = ReaderExtractor()
 
     private var documents: [URL: Task<ReaderDocument?, Never>] = [:]
@@ -62,9 +64,10 @@ final class Services {
 
 /// Remembers which stories the reader has seen, so feeds can skip them next time.
 @MainActor
+@Observable
 final class SeenStore {
     private let key = "seenStories"
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
     private(set) var list: SeenList
 
     init(defaults: UserDefaults = .standard) {
@@ -77,8 +80,68 @@ final class SeenStore {
             return
         }
         list.insert(id)
+        save()
+    }
+
+    func forgetAll() {
+        list = SeenList()
+        save()
+    }
+
+    private func save() {
         if let data = try? JSONEncoder().encode(list) {
             defaults.set(data, forKey: key)
+        }
+    }
+}
+
+/// The reader's saved stories, kept in a JSON file in Application Support.
+@MainActor
+@Observable
+final class SavedStore {
+    private(set) var list: SavedList
+    /// Goes up with every change, so the Saved feed knows when to reload.
+    private(set) var version = 0
+    @ObservationIgnored private let fileURL: URL
+
+    init(fileURL: URL = SavedStore.defaultFileURL) {
+        self.fileURL = fileURL
+        list = (try? Data(contentsOf: fileURL)).flatMap { try? JSONDecoder().decode(SavedList.self, from: $0) } ?? SavedList()
+    }
+
+    static var defaultFileURL: URL {
+        URL.applicationSupportDirectory.appending(path: "saved-stories.json")
+    }
+
+    func isSaved(_ id: Int) -> Bool {
+        list.contains(id)
+    }
+
+    /// Saves or unsaves a story; returns true when it is saved afterwards.
+    @discardableResult
+    func toggle(_ story: Story) -> Bool {
+        let isSaved = list.toggle(story)
+        changed()
+        return isSaved
+    }
+
+    /// Stores fresh points and comment counts without counting as a change of the list.
+    func refresh(with stories: [Story]) {
+        list.refresh(with: stories)
+        write()
+    }
+
+    private func changed() {
+        version += 1
+        write()
+    }
+
+    private func write() {
+        do {
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(list).write(to: fileURL, options: .atomic)
+        } catch {
+            assertionFailure("Could not save the saved stories: \(error)")
         }
     }
 }

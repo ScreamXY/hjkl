@@ -67,10 +67,18 @@ struct ShortcutsSheet: View {
         ]),
         ("Actions", [
             ("c", "Comments"),
-            ("n", "Next thread (in comments)"),
+            ("s", "Save or unsave the story"),
             ("o", "Open website"),
             ("r", "Refresh"),
+            ("?", "These shortcuts"),
             ("Esc", "Close"),
+        ]),
+        ("In comments", [
+            ("↓ ↑  j k", "Next / previous thread"),
+            ("→ ←  l h", "Next / previous reply"),
+            ("t", "Switch between pages and list"),
+            ("n", "Next thread (in the list)"),
+            ("o", "Open on Hacker News"),
         ]),
     ]
 

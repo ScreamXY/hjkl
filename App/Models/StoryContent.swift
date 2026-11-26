@@ -51,8 +51,21 @@ final class StoryContent {
         return nil
     }
 
+    /// The TL;DR as text to share: title, bullets and link.
+    var shareableSummary: String? {
+        guard case .done(let bullets) = articleSummary else {
+            return nil
+        }
+        var lines = [story.title, ""] + bullets.map { "• \($0)" }
+        if case .done(let discussion) = discussionSummary {
+            lines += ["", "What HN says:"] + discussion.map { "• \($0)" }
+        }
+        lines += ["", story.shareURL.absoluteString]
+        return lines.joined(separator: "\n")
+    }
+
     var canSummarize: Bool {
-        story.kind != .comment && services.summarizer.isAvailable && (story.url != nil || story.textHTML != nil || (story.commentCount ?? 0) > 0)
+        story.kind != .comment && Preferences.summariesEnabled && services.summarizer.isAvailable && (story.url != nil || story.textHTML != nil || (story.commentCount ?? 0) > 0)
     }
 
     // MARK: Loading

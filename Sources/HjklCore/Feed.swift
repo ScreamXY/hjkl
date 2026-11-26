@@ -1,12 +1,14 @@
 import Foundation
 
-/// The Hacker News lists that hjkl shows. On iPhone the first four are tabs and the rest sit
-/// under the system "More" tab; on iPad and Mac all of them are in the sidebar.
+/// The lists that hjkl shows: Hacker News feeds and the reader's saved stories. On iPhone the
+/// first four are tabs and the rest sit under the system "More" tab; on iPad and Mac all of them
+/// are in the tab bar or sidebar.
 public enum Feed: String, CaseIterable, Identifiable, Hashable, Sendable {
     case top
     case new
     case ask
     case show
+    case saved
     case past
     case jobs
     case comments
@@ -19,6 +21,7 @@ public enum Feed: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .new: "New"
         case .ask: "Ask"
         case .show: "Show"
+        case .saved: "Saved"
         case .past: "Past"
         case .jobs: "Jobs"
         case .comments: "Comments"
@@ -31,6 +34,7 @@ public enum Feed: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .new: "sparkles"
         case .ask: "questionmark.bubble"
         case .show: "hammer"
+        case .saved: "bookmark"
         case .past: "calendar"
         case .jobs: "briefcase"
         case .comments: "text.bubble"
@@ -45,7 +49,7 @@ public enum Feed: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .ask: "askstories"
         case .show: "showstories"
         case .jobs: "jobstories"
-        case .past, .comments: nil
+        case .saved, .past, .comments: nil
         }
     }
 
@@ -53,7 +57,7 @@ public enum Feed: String, CaseIterable, Identifiable, Hashable, Sendable {
     public var hidesSeenStories: Bool {
         switch self {
         case .top, .new, .ask, .show, .jobs: true
-        case .past, .comments: false
+        case .saved, .past, .comments: false
         }
     }
 }
