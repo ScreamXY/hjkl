@@ -8,14 +8,6 @@ import AppKit
 /// The horizontal pages of one story, like an Instagram carousel:
 /// cover → TL;DR → article pages → top comments.
 struct StoryPager: View {
-    enum Item: Hashable {
-        case cover
-        case summary
-        case readerStatus
-        case reader(Int)
-        case discussion
-    }
-
     let model: FeedModel
     let content: StoryContent
     let insets: EdgeInsets
@@ -43,9 +35,9 @@ struct StoryPager: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, insets.bottom + 8)
             }
-            .onAppear { model.pageCount[story.id] = items.count }
-            .onChange(of: items.count) { _, count in
-                model.pageCount[story.id] = count
+            .onAppear { model.setPages(items, of: story.id) }
+            .onChange(of: items) { _, items in
+                model.setPages(items, of: story.id)
             }
         }
         .background(Color.black)
@@ -55,22 +47,22 @@ struct StoryPager: View {
         let id = story.id
         return Binding(
             get: { model.pageIndex[id] ?? 0 },
-            set: { model.pageIndex[id] = $0 ?? 0 }
+            set: { model.showPage($0 ?? 0, of: id) }
         )
     }
 
-    private func items(readerPageCount: Int) -> [Item] {
+    private func items(readerPageCount: Int) -> [StoryPage] {
         if story.kind == .comment {
             return [.cover]
         }
-        var items: [Item] = [.cover]
+        var items: [StoryPage] = [.cover]
         if content.canSummarize {
             items.append(.summary)
         }
         switch content.reader {
         case .loaded where readerPageCount > 0:
-            items += (0..<readerPageCount).map(Item.reader)
-        case .idle, .loading:
+            items += (0..<readerPageCount).map(StoryPage.reader)
+        case .idle, .loading, .failed:
             items.append(.readerStatus)
         case .unavailable where story.url != nil:
             items.append(.readerStatus)
@@ -84,7 +76,7 @@ struct StoryPager: View {
     }
 
     @ViewBuilder
-    private func page(_ item: Item, readerPages: [ReaderPage]) -> some View {
+    private func page(_ item: StoryPage, readerPages: [ReaderPage]) -> some View {
         switch item {
         case .cover:
             if story.kind == .comment {

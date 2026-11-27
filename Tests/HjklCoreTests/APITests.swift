@@ -36,11 +36,67 @@ func fixture(_ name: String) throws -> Data {
         #expect(try JSONDecoder().decode(FirebaseItem?.self, from: Data("null".utf8)) == nil)
     }
 
+    @Test func onlyWebLinksOpenInTheWebSheet() throws {
+        #expect(try #require(URL(string: "https://example.com/a")).isWebLink)
+        #expect(try #require(URL(string: "HTTP://example.com")).isWebLink)
+        #expect(try !#require(URL(string: "mailto:someone@example.com")).isWebLink)
+        #expect(try !#require(URL(string: "tel:+41000000000")).isWebLink)
+    }
+
     @Test func classifiesKinds() {
         #expect(Story.kind(type: "story", title: "Show HN: A thing") == .show)
         #expect(Story.kind(type: "story", title: "Ask HN: Why?") == .ask)
         #expect(Story.kind(type: "job", title: "Acme is hiring") == .job)
         #expect(Story.kind(type: "story", title: "Showing HN") == .story)
+    }
+}
+
+/// Answers item requests without the network: ids below 100 load, 404 is a missing item
+/// (Firebase answers "null"), every other id fails like a lost connection.
+final class StubItemProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        guard let url = request.url, let id = Int(url.deletingPathExtension().lastPathComponent), id < 100 || id == 404,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)
+        else {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
+        let body = id == 404 ? "null" : #"{"id":\#(id),"type":"story","title":"Story \#(id)","time":1}"#
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+@Suite struct StoryBatchTests {
+    let client: HNClient = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubItemProtocol.self]
+        return HNClient(session: URLSession(configuration: configuration))
+    }()
+
+    @Test func reportsItemsThatFailedToLoad() async {
+        let batch = await client.stories([3, 500, 1, 404, 600])
+        #expect(batch.stories.map(\.id) == [3, 1])
+        #expect(batch.failedIDs == [500, 600])
+        #expect((batch.error as? URLError)?.code == .notConnectedToInternet)
+    }
+
+    @Test func missingItemsAreNotFailures() async {
+        let batch = await client.stories([404, 2])
+        #expect(batch.stories.map(\.id) == [2])
+        #expect(batch.failedIDs.isEmpty)
+        #expect(batch.error == nil)
     }
 }
 

@@ -143,22 +143,26 @@ struct ReaderStatusPage: View {
                     .controlSize(.large)
                 Text("Opening the article…")
                     .foregroundStyle(.secondary)
-            default:
-                Image(systemName: "doc.text.magnifyingglass")
-                    .font(.system(size: 44))
-                    .foregroundStyle(.secondary)
-                Text("No reader view for this page")
-                    .font(.headline)
-                Text("Some pages are apps, videos, PDFs or behind a login.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                if let url = content.story.url {
-                    Button("Open website", systemImage: "safari") {
-                        actions.openWeb(url)
-                    }
-                    .buttonStyle(.glassProminent)
+            case .failed:
+                message(
+                    icon: "wifi.exclamationmark",
+                    title: "Could not open the article",
+                    detail: "The page did not load. Check the connection and try again."
+                )
+                Button("Try again", systemImage: "arrow.clockwise") {
+                    Task { await content.activate() }
                 }
+                .buttonStyle(.glassProminent)
+                openWebsiteButton
+                    .buttonStyle(.glass)
+            case .loaded, .unavailable:
+                message(
+                    icon: "doc.text.magnifyingglass",
+                    title: "No reader view for this page",
+                    detail: "Some pages are apps, videos, PDFs or behind a login."
+                )
+                openWebsiteButton
+                    .buttonStyle(.glassProminent)
             }
         }
         .padding(32)
@@ -166,6 +170,28 @@ struct ReaderStatusPage: View {
         .background(Color(white: 0.07))
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder
+    private func message(icon: String, title: String, detail: String) -> some View {
+        Image(systemName: icon)
+            .font(.system(size: 44))
+            .foregroundStyle(.secondary)
+        Text(title)
+            .font(.headline)
+        Text(detail)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+    }
+
+    @ViewBuilder
+    private var openWebsiteButton: some View {
+        if let url = content.story.url {
+            Button("Open website", systemImage: "safari") {
+                actions.openWeb(url)
+            }
+        }
     }
 }
 
@@ -205,7 +231,7 @@ struct SummaryPage: View {
     private func sections(maxBullets: Int, font: Font) -> some View {
         VStack(alignment: .leading, spacing: 22) {
             if content.story.url != nil || content.story.textHTML != nil {
-                section("The article", state: content.articleSummary, waitingFor: content.document == nil && content.reader != .unavailable, maxBullets: maxBullets, font: font)
+                section("The article", state: content.articleSummary, waitingFor: content.isReaderPending, maxBullets: maxBullets, font: font)
             }
             if (content.story.commentCount ?? 0) > 0 {
                 section("What HN says", state: content.discussionSummary, waitingFor: content.comments == nil && !content.commentsFailed, maxBullets: maxBullets, font: font)
@@ -335,6 +361,12 @@ struct CaughtUpPage: View {
                     }
                     .buttonStyle(.glassProminent)
                     .disabled(model.isLoadingMore)
+                }
+                if model.loadMoreFailed {
+                    Label("Could not load more. Check the connection and try again.", systemImage: "wifi.exclamationmark")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
                 if model.hiddenSeenCount > 0 {
                     Button {

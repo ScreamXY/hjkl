@@ -104,6 +104,14 @@ function hjklExtract() {
     "HR",
   ]);
 
+  // Elements in the SVG namespace report lower-case tag names ("svg", "style", "title").
+  const tagOf = (element) => element.tagName.toUpperCase();
+
+  // A width or height attribute in pixels, or 0 when it says nothing about the size in
+  // pixels ("100%", "auto", missing).
+  const pixels = (value) =>
+    /^\s*\d+(\.\d+)?\s*(px)?\s*$/i.test(value || "") ? parseInt(value, 10) : 0;
+
   const push = (block) => {
     if (blocks.length < maxBlocks) {
       blocks.push(block);
@@ -127,10 +135,13 @@ function hjklExtract() {
         }
         return;
       }
-      if (node.nodeType !== Node.ELEMENT_NODE || SKIP_TAGS.has(node.tagName)) {
+      if (node.nodeType !== Node.ELEMENT_NODE) {
         return;
       }
-      const tag = node.tagName;
+      const tag = tagOf(node);
+      if (SKIP_TAGS.has(tag)) {
+        return;
+      }
       if (tag === "BR") {
         runs.push({ text: "\n" });
         return;
@@ -182,8 +193,8 @@ function hjklExtract() {
     if (!src || src.startsWith("data:")) {
       return;
     }
-    const width = parseInt(img.getAttribute("width") || "0", 10);
-    const height = parseInt(img.getAttribute("height") || "0", 10);
+    const width = pixels(img.getAttribute("width"));
+    const height = pixels(img.getAttribute("height"));
     if ((width && width < 120) || (height && height < 120)) {
       return; // icons, avatars, tracking pixels
     }
@@ -217,14 +228,12 @@ function hjklExtract() {
     };
 
     Array.from(container.childNodes).forEach((node) => {
-      const isBlock =
-        node.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.has(node.tagName);
-      if (!isBlock) {
+      const tag = node.nodeType === Node.ELEMENT_NODE ? tagOf(node) : null;
+      if (!tag || !BLOCK_TAGS.has(tag)) {
         loose.appendChild(node.cloneNode(true));
         return;
       }
       flushLoose();
-      const tag = node.tagName;
       if (SKIP_TAGS.has(tag)) {
         return;
       }
@@ -251,7 +260,7 @@ function hjklExtract() {
         }
       } else if (tag === "UL" || tag === "OL") {
         Array.from(node.children).forEach((item) => {
-          if (item.tagName !== "LI") {
+          if (tagOf(item) !== "LI") {
             return;
           }
           textBlock("listItem", item, listLevel + 1);

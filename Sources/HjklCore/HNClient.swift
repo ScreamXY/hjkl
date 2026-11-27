@@ -53,6 +53,18 @@ public enum HNClientError: Error, Equatable {
     case badStatus(Int)
 }
 
+/// The result of loading a list of story ids.
+public struct StoryBatch: Sendable {
+    /// The stories that loaded, in the order of the requested ids.
+    public var stories: [Story] = []
+    /// The ids whose request failed (no connection, server error), in the order of the
+    /// requested ids. Not missing or deleted items.
+    public var failures: [(id: Int, error: any Error)] = []
+
+    public var failedIDs: [Int] { failures.map(\.id) }
+    public var error: (any Error)? { failures.first?.error }
+}
+
 /// Reads Hacker News through the official Firebase API and the Algolia search API.
 /// No login, no scraping of news.ycombinator.com.
 public struct HNClient: Sendable {
@@ -73,23 +85,36 @@ public struct HNClient: Sendable {
         try await get(FirebaseItem?.self, from: HNEndpoint.item(id))
     }
 
-    /// Loads items in parallel and keeps the order of `ids`. Missing, deleted and dead
-    /// items, and items that fail to load, are left out.
-    public func stories(_ ids: [Int]) async -> [Story] {
-        await withTaskGroup(of: (Int, Story?).self) { group in
+    /// Loads items in parallel and keeps the order of `ids`. Missing, deleted and dead items,
+    /// and items HN sends in a form hjkl cannot read, are left out. Items whose request failed
+    /// are reported, so the caller can try them again.
+    public func stories(_ ids: [Int]) async -> StoryBatch {
+        let results: [Int: Result<Story?, any Error>] = await withTaskGroup(of: (Int, Result<Story?, any Error>).self) { group in
             for (index, id) in ids.enumerated() {
                 group.addTask {
-                    (index, try? await item(id)?.story)
+                    do {
+                        return (index, .success(try await item(id)?.story))
+                    } catch is DecodingError {
+                        return (index, .success(nil))
+                    } catch {
+                        return (index, .failure(error))
+                    }
                 }
             }
-            var results: [(Int, Story)] = []
-            for await (index, story) in group {
-                if let story {
-                    results.append((index, story))
-                }
-            }
-            return results.sorted { $0.0 < $1.0 }.map(\.1)
+            return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
         }
+        var batch = StoryBatch()
+        for (index, id) in ids.enumerated() {
+            switch results[index] {
+            case .success(let story?):
+                batch.stories.append(story)
+            case .failure(let error):
+                batch.failures.append((id, error))
+            case .success(nil), nil:
+                break
+            }
+        }
+        return batch
     }
 
     public func stories(on day: Date, calendar: Calendar = .current, page: Int, perPage: Int) async throws -> (stories: [Story], hasMore: Bool) {
@@ -109,13 +134,13 @@ public struct HNClient: Sendable {
         try await get(AlgoliaItem.self, from: HNEndpoint.itemTree(id))
     }
 
-    /// The Open Graph image of a web page. Reads at most the first 512 KB, and stops at `</head>`.
-    public func previewImage(for page: URL) async -> URL? {
+    /// The Open Graph image of a web page, or nil when the page names none. Reads at most the
+    /// first 512 KB, and stops at `</head>`. Throws when the page could not be reached, so the
+    /// caller can tell "no image" from "try again later".
+    public func previewImage(for page: URL) async throws -> URL? {
         var request = URLRequest(url: page, timeoutInterval: 8)
         request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
-        guard let (bytes, response) = try? await session.bytes(for: request) else {
-            return nil
-        }
+        let (bytes, response) = try await session.bytes(for: request)
         defer { bytes.task.cancel() }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               http.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("html") ?? true
@@ -136,7 +161,7 @@ public struct HNClient: Sendable {
             }
         } catch {
             guard !data.isEmpty else {
-                return nil
+                throw error
             }
         }
         return MetaImage.imageURL(inHTML: String(decoding: data, as: UTF8.self), baseURL: response.url ?? page)

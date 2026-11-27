@@ -50,6 +50,25 @@ struct WebSheet: View {
     }
 }
 
+extension View {
+    /// Web links inside this view (articles, comments) open in the web sheet; mail and other
+    /// links go to the system. The override sits below the sheet, so the sheet itself keeps
+    /// the system's `openURL` and its "Open in browser" leaves the app. Apply it before other
+    /// presentations: content presented above an `openURL` override inherits it.
+    func webSheet(_ page: Binding<IdentifiedURL?>) -> some View {
+        environment(\.openURL, OpenURLAction { url in
+            guard url.isWebLink else {
+                return .systemAction
+            }
+            page.wrappedValue = IdentifiedURL(url: url)
+            return .handled
+        })
+        .sheet(item: page) { page in
+            WebSheet(url: page.url)
+        }
+    }
+}
+
 /// All keyboard shortcuts. Opened with "?" or the keyboard button on iPad and Mac.
 struct ShortcutsSheet: View {
     @Environment(\.dismiss) private var dismiss

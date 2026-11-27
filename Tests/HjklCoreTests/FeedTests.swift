@@ -21,6 +21,15 @@ import Testing
         #expect(showAll.hiddenSeenCount == 0)
     }
 
+    @Test func failedIdsComeFirstInTheNextBatch() {
+        var queue = FeedQueue(ids: Array(1...40))
+        #expect(queue.next(30) == Array(1...30))
+        // 2 and 3 failed to load.
+        queue.putBack([2, 3])
+        #expect(queue.next(30) == [2, 3] + Array(31...40))
+        #expect(queue.isEmpty)
+    }
+
     @Test func seenListIsCappedAndCodable() throws {
         var list = SeenList()
         for id in 0..<(SeenList.capacity + 10) {
@@ -41,6 +50,33 @@ import Testing
         #expect(Feed.comments.firebaseList == nil)
         #expect(Feed.top.hidesSeenStories)
         #expect(!Feed.past.hidesSeenStories)
+    }
+}
+
+@Suite struct StoryPageTests {
+    let loading: [StoryPage] = [.cover, .summary, .readerStatus, .discussion]
+    let loaded: [StoryPage] = [.cover, .summary, .reader(0), .reader(1), .reader(2), .discussion]
+
+    @Test func pagesKeepTheirPlaceWhenTheArticleArrives() {
+        #expect(StoryPage.discussion.index(in: loaded) == 5)
+        #expect(StoryPage.summary.index(in: loaded) == 1)
+        #expect(StoryPage.cover.index(in: loaded) == 0)
+    }
+
+    @Test func statusPageAndFirstArticlePageStandForEachOther() {
+        #expect(StoryPage.readerStatus.index(in: loaded) == 2)
+        #expect(StoryPage.reader(0).index(in: loading) == 2)
+        #expect(StoryPage.reader(2).index(in: loading) == 2)
+    }
+
+    @Test func aMissingArticlePageBecomesTheLastOne() {
+        #expect(StoryPage.reader(7).index(in: loaded) == 4)
+    }
+
+    @Test func aPageThatIsGoneHasNoPlace() {
+        #expect(StoryPage.summary.index(in: [.cover, .reader(0), .discussion]) == nil)
+        #expect(StoryPage.reader(1).index(in: [.cover, .discussion]) == nil)
+        #expect(StoryPage.discussion.index(in: [.cover]) == nil)
     }
 }
 

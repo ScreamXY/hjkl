@@ -99,3 +99,11 @@ public struct Story: Identifiable, Hashable, Codable, Sendable {
         return .story
     }
 }
+
+extension URL {
+    /// True for http and https links, which hjkl shows in its web sheet. Everything else
+    /// (mailto, tel, app links) belongs to the system.
+    public var isWebLink: Bool {
+        ["http", "https"].contains(scheme?.lowercased())
+    }
+}

@@ -43,20 +43,15 @@ struct FeedScreen: View {
             }
         }
         .task { await model.loadIfNeeded() }
+        // Before the other presentations, so they do not inherit its `openURL`.
+        .webSheet($webPage)
         .commentsPresentation(item: $commentsStory)
-        .sheet(item: $webPage) { page in
-            WebSheet(url: page.url)
-        }
         .sheet(isPresented: $showsShortcuts) {
             ShortcutsSheet()
         }
         .sheet(isPresented: $showsSettings) {
             SettingsView()
         }
-        .environment(\.openURL, OpenURLAction { url in
-            webPage = IdentifiedURL(url: url)
-            return .handled
-        })
         .sensoryFeedback(.success, trigger: savedFeedback)
         .pagerKeys(isActive: !isCovered, handle: handleKey)
         #if DEBUG

@@ -32,8 +32,8 @@ the product.
   trademarks. Describing the app as a reader "for Hacker News" in text is fine.
 - Debug builds take launch arguments for screenshots (`App/Debug/DebugLaunch.swift`): `-hjkl.feed`,
   `-hjkl.story`, `-hjkl.page`, `-hjkl.comments YES`, `-hjkl.thread`, `-hjkl.threadPage`,
-  `-hjkl.shortcuts YES`, `-hjkl.settings YES`. Preferences can be set the same way, e.g.
-  `-skipSeenStories NO` or `-commentsLayout list`.
+  `-hjkl.shortcuts YES`, `-hjkl.settings YES`, `-hjkl.readerDelay <seconds>` (a slow article).
+  Preferences can be set the same way, e.g. `-skipSeenStories NO` or `-commentsLayout list`.
 - User data stays on the device: seen story ids in `UserDefaults`, saved stories in
   `Application Support/saved-stories.json`. Settings keys live in `App/Models/Preferences.swift`.
 - Every pager (stories, story pages, comment threads, replies) uses `App/Views/Pager.swift`, and

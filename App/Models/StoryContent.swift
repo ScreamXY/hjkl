@@ -10,7 +10,10 @@ final class StoryContent {
         case idle
         case loading
         case loaded(ReaderDocument)
+        /// The page has no readable article.
         case unavailable
+        /// The page did not load. `loadReader()` tries again.
+        case failed
     }
 
     enum SummaryState: Equatable {
@@ -20,7 +23,8 @@ final class StoryContent {
         case failed
     }
 
-    let story: Story
+    /// Replaced by `update(_:)` when a refresh brings new points and comment counts.
+    private(set) var story: Story
     private(set) var previewURL: URL?
     private(set) var reader: ReaderState = .idle
     private(set) var comments: [Comment]?
@@ -29,7 +33,9 @@ final class StoryContent {
     private(set) var discussionSummary: SummaryState = .idle
 
     @ObservationIgnored private var previewRequested = false
-    @ObservationIgnored private var commentsRequested = false
+    /// The loads in flight. A second caller waits for the same load instead of returning early.
+    @ObservationIgnored private var readerTask: Task<Void, Never>?
+    @ObservationIgnored private var commentsTask: Task<Void, Never>?
     @ObservationIgnored private var pagination: (key: PaginationKey, pages: [ReaderPage])?
 
     private var services: Services { .shared }
@@ -42,6 +48,19 @@ final class StoryContent {
         } else if story.linksToDocument {
             reader = .unavailable
         }
+    }
+
+    /// Takes the fresh copy of the story after a refresh. What is already loaded stays.
+    func update(_ fresh: Story) {
+        guard fresh.id == story.id, fresh != story else {
+            return
+        }
+        story = fresh
+    }
+
+    /// The article is still on its way (not loaded, and not given up).
+    var isReaderPending: Bool {
+        reader == .idle || reader == .loading
     }
 
     var document: ReaderDocument? {
@@ -76,38 +95,64 @@ final class StoryContent {
             return
         }
         previewRequested = true
-        let image = await services.previewImage(for: url)
-        if previewURL == nil {
-            previewURL = image
+        do {
+            let image = try await services.previewImage(for: url)
+            if previewURL == nil {
+                previewURL = image
+            }
+        } catch {
+            previewRequested = false // the page was not reachable: the next call tries again
         }
     }
 
+    /// Loads the article, or waits for the load already in flight (the feed prefetches the next
+    /// story). Tries again after a failed load.
     func loadReader() async {
-        guard reader == .idle, let url = story.url else {
+        if let readerTask {
+            await readerTask.value
+            return
+        }
+        guard reader == .idle || reader == .failed, let url = story.url else {
             return
         }
         reader = .loading
-        if let document = await services.document(for: url) {
-            reader = .loaded(document)
-            if previewURL == nil {
-                previewURL = document.leadImageURL
+        let task = Task {
+            do {
+                if let document = try await services.document(for: url) {
+                    reader = .loaded(document)
+                    if previewURL == nil {
+                        previewURL = document.leadImageURL
+                    }
+                } else {
+                    reader = .unavailable
+                }
+            } catch {
+                reader = .failed
             }
-        } else {
-            reader = .unavailable
+            readerTask = nil
         }
+        readerTask = task
+        await task.value
     }
 
+    /// Loads the comments, or waits for the load already in flight. Tries again after a failed
+    /// load.
     func loadComments() async {
-        guard !commentsRequested, (story.commentCount ?? 0) > 0 || story.kind == .comment else {
+        if let commentsTask {
+            await commentsTask.value
             return
         }
-        commentsRequested = true
-        commentsFailed = false
-        comments = await services.comments(for: story)
-        if comments == nil {
-            commentsFailed = true
-            commentsRequested = false
+        guard comments == nil, (story.commentCount ?? 0) > 0 || story.kind == .comment else {
+            return
         }
+        commentsFailed = false
+        let task = Task {
+            comments = try? await services.comments(for: story)
+            commentsFailed = comments == nil
+            commentsTask = nil
+        }
+        commentsTask = task
+        await task.value
     }
 
     /// Full work for the story on screen: article, comments, then the summaries.

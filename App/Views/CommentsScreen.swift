@@ -12,7 +12,7 @@ final class CommentsModel {
     var currentThreadID: Int?
     /// The horizontal page of each thread.
     var pageIndex: [Int: Int] = [:]
-    var pageCount: [Int: Int] = [:]
+    private(set) var pageCount: [Int: Int] = [:]
     /// Counts presses of "n" in the list layout; the list jumps to the next thread on each.
     var nextThreadRequests = 0
 
@@ -28,7 +28,7 @@ final class CommentsModel {
             return
         }
         failed = false
-        let loaded = await Services.shared.comments(for: story)
+        let loaded = try? await Services.shared.comments(for: story)
         failed = loaded == nil
         threads = CommentTree.threads(for: loaded ?? [])
         threadIndex = Dictionary(threads.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -106,6 +106,15 @@ final class CommentsModel {
             pageIndex[id] = atStart ? 0 : max((pageCount[id] ?? 1) - 1, 0)
         }
     }
+
+    /// The pager of a thread reports its page count. A page index beyond it moves to the last
+    /// page, so the keys continue from the page on screen.
+    func setPageCount(_ count: Int, of id: Int) {
+        pageCount[id] = count
+        if let index = pageIndex[id], index >= count {
+            pageIndex[id] = max(count - 1, 0)
+        }
+    }
 }
 
 /// Full-screen comments. "Pages" works like the feed: up/down for the next top-level thread,
@@ -177,13 +186,7 @@ struct CommentsScreen: View {
         // system: in light mode the title was black on the dark pages. The list follows the system.
         .preferredColorScheme(layout == .pages ? .dark : nil)
         .task { await model.load() }
-        .environment(\.openURL, OpenURLAction { url in
-            webPage = IdentifiedURL(url: url)
-            return .handled
-        })
-        .sheet(item: $webPage) { page in
-            WebSheet(url: page.url)
-        }
+        .webSheet($webPage)
         .pagerKeys(isActive: webPage == nil, handle: handleKey)
         #if os(macOS)
         .frame(minWidth: 640, idealWidth: 760, minHeight: 680, idealHeight: 860)
@@ -299,7 +302,11 @@ struct ThreadPager: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, insets.bottom + 8)
             }
-            .onAppear { model.pageCount[thread.id] = pages.count }
+            .onAppear { model.setPageCount(pages.count, of: thread.id) }
+            // A rotation, a resized window or another text size makes more or fewer pages.
+            .onChange(of: pages.count) { _, count in
+                model.setPageCount(count, of: thread.id)
+            }
         }
     }
 

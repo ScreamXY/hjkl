@@ -3,22 +3,28 @@ import Foundation
 
 /// Launch arguments for screenshots and manual checks in Debug builds, e.g.
 /// `xcrun simctl launch <device> ch.screamxy.hjkl -hjkl.feed ask -hjkl.story 2 -hjkl.page 3 -hjkl.comments YES`
-/// Comments: `-hjkl.thread 1 -hjkl.threadPage 2`. Settings: `-hjkl.settings YES`. Any preference
+/// Comments: `-hjkl.thread 1 -hjkl.threadPage 2`. Settings: `-hjkl.settings YES`. A slow
+/// article: `-hjkl.readerDelay 5`. Any preference
 /// can be set the same way, e.g. `-commentsLayout list` or `-skipSeenStories NO`.
 /// Release builds ignore them.
 enum DebugLaunch {
     private static var defaults: UserDefaults { .standard }
+
+    /// The number given for a launch argument, or nil when the argument is not there.
+    private static func number(_ key: String) -> Double? {
+        defaults.object(forKey: key) == nil ? nil : defaults.double(forKey: key)
+    }
 
     static var feed: Feed? {
         defaults.string(forKey: "hjkl.feed").flatMap(Feed.init(rawValue:))
     }
 
     static var storyIndex: Int? {
-        defaults.object(forKey: "hjkl.story") == nil ? nil : defaults.integer(forKey: "hjkl.story")
+        number("hjkl.story").map { Int($0) }
     }
 
     static var pageIndex: Int? {
-        defaults.object(forKey: "hjkl.page") == nil ? nil : defaults.integer(forKey: "hjkl.page")
+        number("hjkl.page").map { Int($0) }
     }
 
     static var opensComments: Bool {
@@ -33,12 +39,18 @@ enum DebugLaunch {
         defaults.bool(forKey: "hjkl.settings")
     }
 
+    /// Seconds reader mode waits before it opens an article, to check the pages of a story
+    /// while the article is still loading.
+    static var readerDelay: Double? {
+        number("hjkl.readerDelay")
+    }
+
     static var threadIndex: Int? {
-        defaults.object(forKey: "hjkl.thread") == nil ? nil : defaults.integer(forKey: "hjkl.thread")
+        number("hjkl.thread").map { Int($0) }
     }
 
     static var threadPage: Int? {
-        defaults.object(forKey: "hjkl.threadPage") == nil ? nil : defaults.integer(forKey: "hjkl.threadPage")
+        number("hjkl.threadPage").map { Int($0) }
     }
 
     /// Moves freshly loaded comments to the thread and page named in the launch arguments.

@@ -20,12 +20,20 @@ final class ReaderExtractor {
     /// Articles shorter than this are probably not articles (landing pages, paywalls, apps).
     static let minimumWords = 80
 
-    func extract(_ url: URL, timeout: Duration = .seconds(12)) async -> ReaderDocument? {
+    /// The page did not load (no connection, timeout), so nothing is known about its article.
+    struct PageDidNotLoad: Error {}
+
+    /// The article of a page, or nil when the page loaded and has none. Throws `PageDidNotLoad`
+    /// when the page did not load and gave no article, so the caller can try again later.
+    func extract(_ url: URL, timeout: Duration = .seconds(12)) async throws -> ReaderDocument? {
         #if DEBUG
         // Offline mode (UI tests): WebKit does not use URLSession, so a page without a fixture
         // would reach the network.
         if Fixtures.isActive, Fixtures.body(for: url) == nil {
             return nil
+        }
+        if let delay = DebugLaunch.readerDelay {
+            try? await Task.sleep(for: .seconds(delay))
         }
         #endif
         var configuration = WebPage.Configuration()
@@ -34,49 +42,52 @@ final class ReaderExtractor {
             WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient)
         )
         let page = WebPage(configuration: configuration)
-        await Self.load(url, in: page, timeout: timeout)
-        guard !Task.isCancelled else {
-            return nil
-        }
+        let didLoad = await Self.load(url, in: page, timeout: timeout)
+        try Task.checkCancellation()
+        // A page that failed or is still loading may have a usable DOM: try anyway.
         let result = try? await page.callJavaScript(
             "return typeof hjklExtract === 'function' ? hjklExtract() : null;",
             contentWorld: .defaultClient
         )
-        guard let json = result as? String,
-              let document = try? ReaderDocument.decode(json: json),
-              document.wordCount >= Self.minimumWords
-        else {
-            return nil
+        if let json = result as? String,
+           let document = try? ReaderDocument.decode(json: json),
+           document.wordCount >= Self.minimumWords {
+            return document
         }
-        return document
+        guard didLoad else {
+            throw PageDidNotLoad()
+        }
+        return nil
     }
 
     /// Waits until the page has finished loading, or until the timeout. Slow ads and trackers
-    /// often keep a page "loading" long after the article is in the DOM.
-    private static func load(_ url: URL, in page: WebPage, timeout: Duration) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+    /// often keep a page "loading" long after the article is in the DOM. Returns false when
+    /// the load failed or ran into the timeout.
+    private static func load(_ url: URL, in page: WebPage, timeout: Duration) async -> Bool {
+        let didLoad = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             let finish = ResumeOnce(continuation)
             Task { @MainActor in
                 do {
                     #if DEBUG
                     if let html = Fixtures.body(for: url) {
                         try await untilFinished(page.load(html: html, baseURL: url))
-                        finish.resume()
+                        finish.resume(returning: true)
                         return
                     }
                     #endif
                     try await untilFinished(page.load(URLRequest(url: url)))
+                    finish.resume(returning: true)
                 } catch {
-                    // A failed load still may have a usable DOM; the caller tries anyway.
+                    finish.resume(returning: false)
                 }
-                finish.resume()
             }
             Task { @MainActor in
                 try? await Task.sleep(for: timeout)
-                finish.resume()
+                finish.resume(returning: false)
             }
         }
         page.stopLoading()
+        return didLoad
     }
 
     private static func untilFinished(_ events: some AsyncSequence<WebPage.NavigationEvent, any Error>) async throws {
@@ -89,14 +100,14 @@ final class ReaderExtractor {
 /// Resumes a continuation once, whichever of the racing tasks comes first.
 @MainActor
 private final class ResumeOnce {
-    private var continuation: CheckedContinuation<Void, Never>?
+    private var continuation: CheckedContinuation<Bool, Never>?
 
-    init(_ continuation: CheckedContinuation<Void, Never>) {
+    init(_ continuation: CheckedContinuation<Bool, Never>) {
         self.continuation = continuation
     }
 
-    func resume() {
-        continuation?.resume()
+    func resume(returning value: Bool) {
+        continuation?.resume(returning: value)
         continuation = nil
     }
 }

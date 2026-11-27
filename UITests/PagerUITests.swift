@@ -33,6 +33,26 @@ final class PagerUITests: XCTestCase {
         expectPage(3)
     }
 
+    /// The article arrives while the reader is already on the last page. Its pages go in before
+    /// that page, and the page on screen must stay the same one.
+    func testPageStaysWhenTheArticleArrives() throws {
+        try launch("-hjkl.readerDelay", "8", readyWhen: .storyShown)
+        XCTAssertEqual(pageCount(of: "page-indicator"), 3, "cover, \"opening the article\", top comments")
+        app.swipeLeft()
+        expectPage(2)
+        app.swipeLeft()
+        expectPage(3)
+        XCTAssertTrue(app.staticTexts["Top comments"].exists)
+
+        wait("the article") { (self.pageCount(of: "page-indicator") ?? 0) >= 5 }
+        let count = try XCTUnwrap(pageCount(of: "page-indicator"))
+        expectPage(count, "still the top comments, now the last of \(count) pages")
+        XCTAssertTrue(app.staticTexts["Top comments"].isHittable, "the top comments are still on screen")
+        // The scroll view really shows the last page: one swipe back is the last article page.
+        app.swipeRight()
+        expectPage(count - 1)
+    }
+
     func testCommentRepliesFollowSwipes() throws {
         try launch("-hjkl.comments", "YES", readyWhen: .commentsShown)
         expect(thread: 1)

@@ -41,7 +41,7 @@ enum Fixtures {
 /// Answers every HTTP(S) request of the shared `URLSession` from `Fixtures`.
 final class FixtureURLProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool {
-        ["http", "https"].contains(request.url?.scheme)
+        request.url?.isWebLink == true
     }
 
     override class func canonicalRequest(for request: URLRequest) -> URLRequest {

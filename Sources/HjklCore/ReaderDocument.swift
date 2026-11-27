@@ -80,7 +80,7 @@ public struct ReaderBlock: Codable, Hashable, Sendable {
 
     /// The image to show, or nil for images the reader skips (see `isUnshowableImage`).
     public var imageURL: URL? {
-        guard kind == .image, let src, let url = URL(string: src), ["http", "https"].contains(url.scheme?.lowercased()),
+        guard kind == .image, let src, let url = URL(string: src), url.isWebLink,
               !Self.isUnshowableImage(url)
         else {
             return nil
@@ -228,7 +228,7 @@ public struct ReaderDocument: Codable, Hashable, Sendable {
     }
 
     public var leadImageURL: URL? {
-        leadImage.flatMap(URL.init(string:)).flatMap { ["http", "https"].contains($0.scheme?.lowercased()) ? $0 : nil }
+        leadImage.flatMap(URL.init(string:)).flatMap { $0.isWebLink ? $0 : nil }
     }
 
     /// Decodes the JSON string that the reader extractor script returns.

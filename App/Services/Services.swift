@@ -13,52 +13,59 @@ final class Services {
     let saved = SavedStore()
     private let extractor = ReaderExtractor()
 
-    private var documents: [URL: Task<ReaderDocument?, Never>] = [:]
-    private var previews: [URL: Task<URL?, Never>] = [:]
-    private var commentTrees: [Int: Task<[Comment]?, Never>] = [:]
+    private let documents = TaskCache<URL, ReaderDocument?>()
+    private let previews = TaskCache<URL, URL?>()
+    private let commentTrees = TaskCache<Int, [Comment]>()
 
-    /// The readable article, extracted once per URL.
-    func document(for url: URL) async -> ReaderDocument? {
-        if let task = documents[url] {
-            return await task.value
+    /// The readable article, extracted once per URL. Nil when the page has no article; throws
+    /// when the page did not load.
+    func document(for url: URL) async throws -> ReaderDocument? {
+        try await documents.value(for: url) {
+            Task { try await self.extractor.extract(url) }
         }
-        let task = Task { await extractor.extract(url) }
-        documents[url] = task
-        return await task.value
     }
 
-    func previewImage(for url: URL) async -> URL? {
-        if let task = previews[url] {
-            return await task.value
-        }
+    /// The cover image of a page. Nil when the page names none; throws when the page could not
+    /// be reached.
+    func previewImage(for url: URL) async throws -> URL? {
         let client = client
-        let task = Task.detached(priority: .utility) { await client.previewImage(for: url) }
-        previews[url] = task
-        return await task.value
+        return try await previews.value(for: url) {
+            Task.detached(priority: .utility) { try await client.previewImage(for: url) }
+        }
     }
 
     /// The whole comment thread, with top-level comments in HN's ranked order.
-    func comments(for story: Story) async -> [Comment]? {
+    func comments(for story: Story) async throws -> [Comment] {
         let id = story.discussionID
-        if let task = commentTrees[id] {
-            return await task.value
-        }
         let client = client
         let knownRanking = story.storyID == nil ? story.rankedCommentIDs : []
-        let task = Task.detached(priority: .userInitiated) { () -> [Comment]? in
-            async let tree = try? client.itemTree(id)
-            async let ranking: [Int] = knownRanking.isEmpty ? ((try? await client.item(id))?.kids ?? []) : knownRanking
-            guard let root = await tree else {
-                return nil
+        return try await commentTrees.value(for: id) {
+            Task.detached(priority: .userInitiated) {
+                async let tree = client.itemTree(id)
+                async let ranking: [Int] = knownRanking.isEmpty ? ((try? await client.item(id))?.kids ?? []) : knownRanking
+                return CommentTree.build(from: try await tree, rankedTopLevelIDs: await ranking)
             }
-            return CommentTree.build(from: root, rankedTopLevelIDs: await ranking)
         }
-        commentTrees[id] = task
-        let result = await task.value
-        if result == nil {
-            commentTrees[id] = nil // let a later attempt retry
+    }
+}
+
+/// Work that runs once per key. Callers that come while it runs wait for the same task, and
+/// later callers get its answer. A failure is forgotten, so the next caller tries again.
+@MainActor
+final class TaskCache<Key: Hashable, Value: Sendable> {
+    private var tasks: [Key: Task<Value, any Error>] = [:]
+
+    func value(for key: Key, start: () -> Task<Value, any Error>) async throws -> Value {
+        let task = tasks[key] ?? start()
+        tasks[key] = task
+        do {
+            return try await task.value
+        } catch {
+            if tasks[key] == task {
+                tasks[key] = nil
+            }
+            throw error
         }
-        return result
     }
 }
 

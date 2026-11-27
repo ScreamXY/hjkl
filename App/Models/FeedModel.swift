@@ -23,13 +23,15 @@ final class FeedModel {
     private(set) var stories: [Story] = []
     private(set) var canLoadMore = false
     private(set) var isLoadingMore = false
+    /// The last "load more" brought nothing because the requests failed.
+    private(set) var loadMoreFailed = false
     private(set) var hiddenSeenCount = 0
     /// The page on screen: a story id, or `endID`.
     var currentID: Int?
-    /// The horizontal page of each story.
+    /// The horizontal page of each story, as an index into its pages.
     var pageIndex: [Int: Int] = [:]
-    /// Number of horizontal pages of each story, reported by its pager.
-    var pageCount: [Int: Int] = [:]
+    /// The horizontal pages of each story, reported by its pager. No view reads them.
+    @ObservationIgnored private(set) var pages: [Int: [StoryPage]] = [:]
     /// The day the Past feed shows.
     private(set) var day: Date
 
@@ -38,6 +40,19 @@ final class FeedModel {
     @ObservationIgnored private var pastPage = 0
     @ObservationIgnored private var showsSeenStories = false
     @ObservationIgnored private var loadedSavedVersion = -1
+    /// Goes up with every reload. A load that finishes under an older number was superseded
+    /// (Refresh, another day) and its result is dropped.
+    @ObservationIgnored private var generation = 0
+    /// The page the reader moved to in each story, so it stays on screen when the pages around
+    /// it change (the article arrives, the device rotates).
+    @ObservationIgnored private var chosenPage: [Int: StoryPage] = [:]
+
+    /// What a load brings. It is applied only when the load was not superseded.
+    private struct Batch {
+        var stories: [Story]
+        var queue = FeedQueue(ids: [])
+        var canLoadMore = false
+    }
 
     private var services: Services { .shared }
 
@@ -55,85 +70,124 @@ final class FeedModel {
     }
 
     func reload(includingSeen: Bool = false) async {
+        generation += 1
+        let generation = generation
         showsSeenStories = includingSeen
+        isLoadingMore = false
+        loadMoreFailed = false
         phase = .loading
         do {
             let batch = try await firstBatch()
-            stories = batch
+            guard generation == self.generation else {
+                return
+            }
+            let ids = Set(batch.stories.map(\.id))
+            stories = batch.stories
+            queue = batch.queue
+            canLoadMore = batch.canLoadMore
+            hiddenSeenCount = batch.queue.hiddenSeenCount
+            pastPage = 0
             pageIndex = [:]
-            pageCount = [:]
-            contents = contents.filter { id, _ in batch.contains { $0.id == id } }
+            chosenPage = [:]
+            // The pagers of stories that stay on screen do not report their pages again.
+            pages = pages.filter { ids.contains($0.key) }
+            contents = contents.filter { ids.contains($0.key) }
+            updateContents(with: batch.stories)
             phase = .loaded
-            currentID = batch.first?.id ?? Self.endID
+            currentID = batch.stories.first?.id ?? Self.endID
             #if DEBUG
             DebugLaunch.apply(to: self)
             #endif
             storyDidAppear(currentID)
         } catch {
-            phase = stories.isEmpty ? .failed(error.localizedDescription) : .loaded
+            guard generation == self.generation else {
+                return
+            }
+            if !stories.isEmpty {
+                phase = .loaded
+            } else if Task.isCancelled {
+                // The screen went away while loading (another tab): load again when it is back.
+                phase = .idle
+            } else {
+                phase = .failed(error.localizedDescription)
+            }
         }
     }
 
-    private func firstBatch() async throws -> [Story] {
+    private func firstBatch() async throws -> Batch {
         let client = services.client
         switch feed {
         case .saved:
             loadedSavedVersion = services.saved.version
-            canLoadMore = false
-            hiddenSeenCount = 0
             refreshSavedStories()
-            return services.saved.list.stories
+            return Batch(stories: services.saved.list.stories)
         case .past:
-            pastPage = 0
             let result = try await client.stories(on: day, page: 0, perPage: Self.batchSize)
-            canLoadMore = result.hasMore
-            hiddenSeenCount = 0
-            return result.stories
+            return Batch(stories: result.stories, canLoadMore: result.hasMore)
         case .comments:
             let comments = try await client.latestComments(before: nil, count: Self.batchSize)
-            canLoadMore = !comments.isEmpty
-            hiddenSeenCount = 0
-            return comments
+            return Batch(stories: comments, canLoadMore: !comments.isEmpty)
         default:
             let ids = try await client.ids(for: feed)
-            queue = FeedQueue(ids: ids, seen: services.seen.list.all, hideSeen: feed.hidesSeenStories && Preferences.skipsSeenStories && !showsSeenStories)
-            hiddenSeenCount = queue.hiddenSeenCount
-            let batch = await client.stories(queue.next(Self.batchSize))
-            canLoadMore = !queue.isEmpty
-            return batch
+            let queue = FeedQueue(ids: ids, seen: services.seen.list.all, hideSeen: feed.hidesSeenStories && Preferences.skipsSeenStories && !showsSeenStories)
+            return try await batch(from: queue, client: client)
         }
     }
 
-    func loadMore() async {
-        guard canLoadMore, !isLoadingMore else {
-            return
-        }
-        isLoadingMore = true
-        defer { isLoadingMore = false }
+    private func nextBatch() async throws -> Batch {
         let client = services.client
-        var more: [Story] = []
-        do {
-            switch feed {
-            case .past:
-                let result = try await client.stories(on: day, page: pastPage + 1, perPage: Self.batchSize)
-                pastPage += 1
-                more = result.stories
-                canLoadMore = result.hasMore
-            case .comments:
-                let oldest = stories.last.map { Int($0.date.timeIntervalSince1970) }
-                more = try await client.latestComments(before: oldest, count: Self.batchSize)
-                canLoadMore = !more.isEmpty
-            case .saved:
-                return
-            default:
-                more = await client.stories(queue.next(Self.batchSize))
-                canLoadMore = !queue.isEmpty
-            }
-        } catch {
+        switch feed {
+        case .saved:
+            return Batch(stories: [])
+        case .past:
+            let result = try await client.stories(on: day, page: pastPage + 1, perPage: Self.batchSize)
+            return Batch(stories: result.stories, canLoadMore: result.hasMore)
+        case .comments:
+            let oldest = stories.last.map { Int($0.date.timeIntervalSince1970) }
+            let comments = try await client.latestComments(before: oldest, count: Self.batchSize)
+            return Batch(stories: comments, canLoadMore: !comments.isEmpty)
+        default:
+            return try await batch(from: queue, client: client)
+        }
+    }
+
+    /// Loads the next stories of a queue and returns them with the queue that is left. Ids
+    /// whose request failed go back to its front, so they come with the next batch. Throws
+    /// when the whole batch failed.
+    private func batch(from queue: FeedQueue, client: HNClient) async throws -> Batch {
+        var queue = queue
+        let loaded = await client.stories(queue.next(Self.batchSize))
+        if loaded.stories.isEmpty, let error = loaded.error {
+            throw error
+        }
+        queue.putBack(loaded.failedIDs)
+        return Batch(stories: loaded.stories, queue: queue, canLoadMore: !queue.isEmpty)
+    }
+
+    func loadMore() async {
+        // Not during a reload: its result replaces the list this batch would be added to.
+        guard canLoadMore, !isLoadingMore, phase == .loaded else {
             return
         }
+        let generation = generation
+        isLoadingMore = true
+        loadMoreFailed = false
+        let batch = try? await nextBatch()
+        guard generation == self.generation else {
+            return
+        }
+        isLoadingMore = false
+        guard let batch else {
+            loadMoreFailed = true
+            return
+        }
+        if feed == .past {
+            pastPage += 1
+        }
+        queue = batch.queue
+        canLoadMore = batch.canLoadMore
         let known = Set(stories.map(\.id))
-        let fresh = more.filter { !known.contains($0.id) }
+        let fresh = batch.stories.filter { !known.contains($0.id) }
         stories.append(contentsOf: fresh)
         if let first = fresh.first {
             withAnimation(.snappy) {
@@ -162,6 +216,14 @@ final class FeedModel {
         return content
     }
 
+    /// Gives the cached content of each story its fresh copy (points, comment count). The
+    /// pages show the story of their content, not the one in `stories`.
+    private func updateContents(with fresh: [Story]) {
+        for story in fresh {
+            contents[story.id]?.update(story)
+        }
+    }
+
     /// Marks the story as seen and starts loading it and its neighbours.
     func storyDidAppear(_ id: Int?) {
         guard let id, let index = stories.firstIndex(where: { $0.id == id }) else {
@@ -175,7 +237,8 @@ final class FeedModel {
             let content = content(for: story)
             Task {
                 await content.prefetchPreview()
-                if offset == 0 {
+                // Only a first try: a failed article is tried again when its story is on screen.
+                if offset == 0, content.reader == .idle {
                     await content.loadReader()
                 }
             }
@@ -189,10 +252,11 @@ final class FeedModel {
             return
         }
         Task {
-            let fresh = await services.client.stories(ids)
+            let fresh = await services.client.stories(ids).stories
             services.saved.refresh(with: fresh)
             let byID = Dictionary(fresh.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             stories = stories.map { byID[$0.id] ?? $0 }
+            updateContents(with: stories)
         }
     }
 
@@ -243,10 +307,10 @@ final class FeedModel {
         guard let id = currentID, id != Self.endID else {
             return
         }
-        let count = pageCount[id] ?? 1
+        let count = pages[id]?.count ?? 1
         let target = min(max((pageIndex[id] ?? 0) + delta, 0), count - 1)
         withAnimation(.snappy) {
-            pageIndex[id] = target
+            showPage(target, of: id)
         }
     }
 
@@ -255,7 +319,35 @@ final class FeedModel {
             return
         }
         withAnimation(.snappy) {
-            pageIndex[id] = atStart ? 0 : max((pageCount[id] ?? 1) - 1, 0)
+            showPage(atStart ? 0 : max((pages[id]?.count ?? 1) - 1, 0), of: id)
+        }
+    }
+
+    /// The reader moved to a page of a story (swipe or key).
+    func showPage(_ index: Int, of id: Int) {
+        pageIndex[id] = index
+        if let pages = pages[id], pages.indices.contains(index) {
+            chosenPage[id] = pages[index]
+        }
+    }
+
+    /// The pager of a story reports its pages. When they changed, the page the reader chose
+    /// keeps its place: without this, the index would point at another page as soon as the
+    /// article pages take the place of "Opening the article…".
+    func setPages(_ new: [StoryPage], of id: Int) {
+        guard pages[id] != new else {
+            return
+        }
+        pages[id] = new
+        guard let index = pageIndex[id], let chosen = chosenPage[id] else {
+            return
+        }
+        let target = chosen.index(in: new) ?? min(index, max(new.count - 1, 0))
+        if new.indices.contains(target) {
+            chosenPage[id] = new[target]
+        }
+        if target != index {
+            pageIndex[id] = target
         }
     }
 

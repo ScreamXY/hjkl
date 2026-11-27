@@ -29,6 +29,12 @@ public struct FeedQueue: Hashable, Sendable {
         remaining.removeFirst(batch.count)
         return batch
     }
+
+    /// Puts ids back at the front, in their order: the ones whose request failed, so the next
+    /// batch tries them again and no story is lost.
+    public mutating func putBack(_ ids: [Int]) {
+        remaining.insert(contentsOf: ids, at: 0)
+    }
 }
 
 /// Story ids the reader has looked at, oldest first, capped so it stays small.

@@ -33,7 +33,7 @@ public enum MetaImage {
     static func resolve(_ value: String, baseURL: URL) -> URL? {
         let trimmed = HNHTML.decodeEntities(value).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let url = URL(string: trimmed, relativeTo: baseURL)?.absoluteURL,
-              ["http", "https"].contains(url.scheme?.lowercased())
+              url.isWebLink
         else {
             return nil
         }
