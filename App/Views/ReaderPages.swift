@@ -375,7 +375,7 @@ struct CaughtUpPage: View {
                     Button {
                         Task { await model.reload(includingSeen: true) }
                     } label: {
-                        Text("Show \(model.hiddenSeenCount) stories you have seen")
+                        Text(model.hiddenSeenCount == 1 ? "Show 1 story you have seen" : "Show \(model.hiddenSeenCount) stories you have seen")
                             .frame(maxWidth: 260)
                     }
                     .buttonStyle(.glass)

@@ -238,10 +238,11 @@ final class FeedModel {
         let known = Set(stories.map(\.id))
         let fresh = batch.stories.filter { !known.contains($0.id) }
         stories.append(contentsOf: fresh)
+        // Not animated: in an animated update the scroll view keeps the "all caught up" page
+        // in view while the new stories go in before it, scrolls to it, and the pager commits
+        // that page again. Unanimated, the offset stays and now shows the first new story.
         if let first = fresh.first {
-            withAnimation(.snappy) {
-                currentID = first.id
-            }
+            currentID = first.id
         }
     }
 

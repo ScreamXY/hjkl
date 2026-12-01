@@ -40,7 +40,9 @@ the product.
   every key binding goes through `KeyInterpreter` (`HjklCore`, tested). Keep the feed and the
   comments consistent. The pager works out the page from the scroll offset. Do not go back to
   `scrollPosition(id:)`: in the horizontal pagers inside the vertical one it reports nil after
-  every swipe, and the page dots stay on page 1.
+  every swipe, and the page dots stay on page 1. Do not animate a position change that comes with new pages
+  before the current one ("load more"): in an animated update the scroll view keeps the old page
+  in view, and the pager commits it again.
 - Keys reach a screen through `pagerKeys` (`App/Views/KeyCommands.swift`). On iPhone and iPad
   that is a UIKit first responder, not SwiftUI focus: iPadOS gave no focus to an app that was
   running before hardware-keyboard mode started, and then no key worked until a restart. Do not
