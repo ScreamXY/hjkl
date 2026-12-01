@@ -55,6 +55,9 @@ struct RootView: View {
             if phase == .active, let model = models[selection] {
                 Task { await model.freshenIfStale() }
             }
+            if phase == .background {
+                Services.shared.sync.flush()
+            }
         }
         #if DEBUG
         .onAppear {

@@ -6,11 +6,15 @@ import Foundation
 /// (`SeenList.merged(with:)`, `SavedList.merged(with:)`) and writes the result back, so all
 /// devices end up with the same lists even when they change them at the same time.
 ///
-/// The store holds 1 MB in all. The seen list needs about 50 KB; the saved list goes compacted
-/// and leaves out its oldest saves if it would not fit (they stay on the device that has them).
+/// The store holds 1 MB in all. The seen list needs about 100 KB (ids with the time they were
+/// seen); the saved list goes compacted and leaves out its oldest saves if it would not fit (they
+/// stay on the device that has them).
 @MainActor
 final class CloudSync {
-    private static let savedByteLimit = 900_000
+    private static let savedByteLimit = 850_000
+    /// The seen list changes with every swipe. Its changes go to iCloud together, this long
+    /// after the last one, or when the app leaves the foreground.
+    private static let seenPushDelay: Duration = .seconds(5)
 
     private enum Key {
         static let seen = "seenStories"
@@ -20,6 +24,7 @@ final class CloudSync {
     private let seen: SeenStore
     private let saved: SavedStore
     private var observer: (any NSObjectProtocol)?
+    private var pendingSeenPush: Task<Void, Never>?
 
     init(seen: SeenStore, saved: SavedStore) {
         self.seen = seen
@@ -43,7 +48,7 @@ final class CloudSync {
         guard observer == nil else {
             return
         }
-        seen.onChange = { [weak self] in self?.pushSeen() }
+        seen.onChange = { [weak self] in self?.schedulePushSeen() }
         saved.onChange = { [weak self] in self?.pushSaved() }
         observer = NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
@@ -71,11 +76,36 @@ final class CloudSync {
         if let data = store.data(forKey: Key.saved), let remote = try? decoder.decode(SavedList.self, from: data) {
             saved.merge(remote)
         }
-        pushSeen()
-        pushSaved()
+        // A list nobody has changed yet is not written. On a new device the copy in iCloud may
+        // not be downloaded yet, and the empty list would take its place there.
+        if seen.list != SeenList() {
+            pushSeen()
+        }
+        if saved.list != SavedList() {
+            pushSaved()
+        }
+    }
+
+    /// Writes the changes that are still waiting. Call when the app leaves the foreground.
+    func flush() {
+        if pendingSeenPush != nil {
+            pushSeen()
+        }
+    }
+
+    private func schedulePushSeen() {
+        pendingSeenPush?.cancel()
+        pendingSeenPush = Task { [weak self] in
+            try? await Task.sleep(for: Self.seenPushDelay)
+            if !Task.isCancelled {
+                self?.pushSeen()
+            }
+        }
     }
 
     private func pushSeen() {
+        pendingSeenPush?.cancel()
+        pendingSeenPush = nil
         write(seen.list, forKey: Key.seen)
     }
 

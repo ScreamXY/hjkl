@@ -42,8 +42,12 @@ final class FeedModel {
     @ObservationIgnored private var pastPage = 0
     @ObservationIgnored private var showsSeenStories = false
     @ObservationIgnored private var loadedSavedVersion = -1
-    /// The latest Firebase list of the feed, with the time it was fetched.
+    /// The Firebase list of the feed that the queue and the stories after the current one come
+    /// from, with the time it was fetched. When it is old, `freshenIfStale` replaces them.
     @ObservationIgnored private var ranking: Ranking?
+    /// The list the "all caught up" page last looked at. It changed no stories, so it does not
+    /// count as `ranking`.
+    @ObservationIgnored private var checkedRanking: Ranking?
     @ObservationIgnored private var isFreshening = false
     /// Goes up with every reload and "load more". A load that finishes under an older number
     /// was superseded (Refresh, another day, more stories) and its result is dropped.
@@ -279,8 +283,12 @@ final class FeedModel {
             return
         }
         stories = FeedFreshness.replacingUpcoming(in: stories, after: current, with: batch.stories)
-        queue = batch.queue
-        canLoadMore = batch.canLoadMore
+        // Fewer fresh stories fit when the reader moved on; the others go back to the queue.
+        let placed = Set(stories.map(\.id))
+        var upcoming = batch.queue
+        upcoming.putBack(batch.stories.map(\.id).filter { !placed.contains($0) })
+        queue = upcoming
+        canLoadMore = !upcoming.isEmpty
         hiddenSeenCount = batch.queue.hiddenSeenCount
         self.ranking = fresh
         newStoryCheck = nil
@@ -294,21 +302,22 @@ final class FeedModel {
     }
 
     /// For the "all caught up" page: how many of the first stories of the ranking of now the
-    /// reader has not seen. Uses the ranking of the last load when it is less than a minute old.
+    /// reader has not seen. Uses a ranking from the last minute when there is one.
     func checkForNewStories() async {
         guard feed.firebaseList != nil, phase == .loaded else {
             return
         }
         let generation = generation
         let latest: Ranking
-        if let ranking, Date.now.timeIntervalSince(ranking.fetchedAt) < 60 {
-            latest = ranking
+        let recent = [ranking, checkedRanking].compactMap { $0 }.max { $0.fetchedAt < $1.fetchedAt }
+        if let recent, Date.now.timeIntervalSince(recent.fetchedAt) < 60 {
+            latest = recent
         } else {
             guard let fresh = try? await fetchRanking(), generation == self.generation else {
                 return
             }
             latest = fresh
-            ranking = fresh
+            checkedRanking = fresh
         }
         // Only for the page that asked: "load more" may have moved the reader on meanwhile.
         guard currentID == Self.endID else {

@@ -44,6 +44,63 @@ private func date(_ seconds: TimeInterval) -> Date {
         #expect(SeenList(ids: [1, 2]).merged(with: forgotten) == forgotten)
     }
 
+    @Test func storiesSeenAfterTheResetOfAnotherDeviceStaySeen() {
+        // The Mac forgets at 1000; the iPhone has not heard of it and reads on.
+        let mac = SeenList.forgotten(at: date(1_000))
+        var phone = SeenList()
+        phone.insert(1, at: date(500))
+        phone.insert(2, at: date(1_300))
+        let merged = phone.merged(with: mac)
+        #expect(merged.all == [2])
+        #expect(merged.resetAt == date(1_000))
+        #expect(mac.merged(with: phone) == merged)
+    }
+
+    @Test func anIdSeenOnBothDevicesCountsWithItsLaterTime() {
+        var phone = SeenList()
+        phone.insert(1, at: date(500))
+        var mac = SeenList.forgotten(at: date(1_000))
+        mac.insert(1, at: date(1_200))
+        #expect(phone.merged(with: mac).all == [1])
+        #expect(mac.merged(with: phone) == mac)
+    }
+
+    @Test func roundTripsWithSeenTimes() throws {
+        var list = SeenList()
+        list.insert(7, at: date(100))
+        list.insert(3, at: date(200))
+        let decoded = try JSONDecoder().decode(SeenList.self, from: JSONEncoder().encode(list))
+        #expect(decoded == list)
+        // The times survive: a reset at 150 keeps only the id seen after it.
+        #expect(decoded.merged(with: .forgotten(at: date(150))).all == [3])
+    }
+
+    @Test func readsTheFormatWithoutTimes() throws {
+        let decoder = JSONDecoder()
+        let reset = try JSONEncoder().encode(SeenList.forgotten(at: date(100)))
+        let resetAt = try #require(JSONSerialization.jsonObject(with: reset) as? [String: Any])["resetAt"]
+        let json = try JSONSerialization.data(withJSONObject: ["ids": [4, 5], "resetAt": resetAt as Any])
+        let list = try decoder.decode(SeenList.self, from: json)
+        #expect(list.ids == [4, 5])
+        #expect(list.resetAt == date(100))
+        // Ids without a time count as seen at their own reset, so the same reset keeps them.
+        #expect(list.merged(with: .forgotten(at: date(100))) == list)
+    }
+
+    @Test func aFullUnionKeepsTheIdsSeenLast() {
+        var early = SeenList()
+        for id in 5_000..<5_010 {
+            early.insert(id, at: date(1_000))
+        }
+        var late = SeenList()
+        for id in 0..<SeenList.capacity {
+            late.insert(id, at: date(2_000))
+        }
+        let merged = early.merged(with: late)
+        #expect(merged.ids.count == SeenList.capacity)
+        #expect(merged.all == late.all)
+    }
+
     @Test func aFullUnionKeepsTheNewestIds() {
         let low = SeenList(ids: Array(0..<SeenList.capacity))
         let high = SeenList(ids: Array(SeenList.capacity..<(SeenList.capacity + 10)))
