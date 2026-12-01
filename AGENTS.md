@@ -40,6 +40,11 @@ the product.
   `project.yml`). Lists from iCloud are merged with `SeenList.merged(with:)` and
   `SavedList.merged(with:)` (core, tested); keep old local formats decodable. The offline UI tests
   never sync. Settings keys live in `App/Models/Preferences.swift`.
+- The support page and privacy policy live in the portal (`ScreamXY/screamxy.github.io`,
+  `apps/hjkl/`); `App/HjklLinks.swift` (Settings → About) has the same URLs and
+  `screamcode@gmail.com`. When the app's data flows change (a new host, a new stored list, sync),
+  update the policy and its date in the same change. The App Store kit is in `docs/app-store/`
+  (`LISTING.md`, `RELEASE-CHECKLIST.md`, `review-notes.txt`).
 - Feeds stay current without refreshing on their own (`FeedFreshness`): "load more" uses the
   ranking of now, a return after 30 minutes replaces only the stories after the one on screen,
   and the "all caught up" page says whether there is anything new. No badges.

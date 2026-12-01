@@ -1,0 +1,19 @@
+hjkl is a free, read-only reader for Hacker News, the technology news site. No account, sign-in, purchase or backend is needed. It works on iPhone and iPad; a keyboard is optional.
+
+HOW TO TEST
+1. Open hjkl. The Top feed shows one story per screen. Swipe up for the next story, down for the previous one.
+2. Swipe left on a story for its pages: the cover, the TL;DR (on devices with Apple Intelligence turned on), the article as native pages that fit the screen, and the top comments. Swipe right to go back.
+3. Tap the comments button to read the discussion: one comment per screen, up and down for threads, left and right for replies. Settings can show the whole thread as a list instead.
+4. After 30 stories, the "You're all caught up" page appears. It says whether new stories have come in and offers "Load 30 more".
+5. Use the tabs for the other feeds (New, Past, Ask, Show, Jobs, Comments) and Saved. The bookmark button saves a story.
+6. With a hardware keyboard, h, j, k and l move left, down, up and right; ? lists all shortcuts.
+7. Settings (gear button) holds the options, the privacy policy, the support page and the contact address under About.
+
+WHAT HJKL ADDS BEYOND THE WEBSITE (guideline 4.2)
+hjkl is not a collection of links or a wrapped website. It turns each linked article into native, paginated reader pages on the device (Mozilla Readability), writes a short summary with the on-device Foundation Models, and shows the discussion in its own paged comment reader. Feeds are finite (batches of 30) and skip stories the reader has already seen. Seen and saved stories sync through the reader's own iCloud key-value storage.
+
+CONTENT AND MODERATION
+Stories and comments come from the official Hacker News API (hacker-news.firebaseio.com) and the Algolia HN Search API (hn.algolia.com). hjkl never scrapes news.ycombinator.com. It is read-only: nobody can post, vote, message or upload anything in hjkl, so there is no content of its own to moderate. Hacker News moderates its content; items it marks dead or deleted are skipped. Each comment has an "Open on Hacker News" button (safari icon), and every story's discussion link can be shared or copied from the share menu, so readers can flag content where it is moderated. "Hacker News" appears only in descriptive text; hjkl is not affiliated with Y Combinator, and says so in Settings and in the description.
+
+EXTERNAL SERVICES AND PRIVACY
+There is no developer server, analytics, advertising or tracking. The device requests the Hacker News API, Algolia, and the websites of the linked articles: for the story on screen and the next ones, to show their cover image and reader pages. Reader mode loads the article in a private web view that keeps no cookies. Summaries are made on the device with Apple Intelligence; no article text or comment is sent to a cloud model. Seen and saved stories stay on the device and in the reader's own iCloud account.

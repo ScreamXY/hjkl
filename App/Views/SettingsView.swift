@@ -66,6 +66,15 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Saved stories", value: "\(services.saved.list.items.count)")
                     LabeledContent("Version", value: Bundle.main.versionText)
+                    Link(destination: HjklLinks.support) {
+                        Label("Help and contact", systemImage: "questionmark.circle")
+                    }
+                    Link(destination: HjklLinks.privacyPolicy) {
+                        Label("Privacy policy", systemImage: "hand.raised")
+                    }
+                    Link(destination: HjklLinks.contact) {
+                        Label(HjklLinks.contactEmail, systemImage: "envelope")
+                    }
                 } header: {
                     Text("About")
                 } footer: {
