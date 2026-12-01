@@ -21,8 +21,9 @@ are in the portal's `RELEASE.md`.
 - [ ] iCloud capability on the App ID `ch.screamxy.hjkl`: a signed device build from Xcode, or tick
       iCloud (no CloudKit container) under Identifiers on developer.apple.com. Without it,
       signing fails because of the new key-value storage entitlement.
-- [ ] Xcode Cloud workflow on `main` (Archive, Distribution Preparation **App Store Connect**,
-      TestFlight Internal Testing). A first build must be selectable in Add Build.
+- [x] Xcode Cloud workflow on `main` (Archive, TestFlight Internal Testing), 1 December 2026.
+- [ ] A first build from `main` is processed and selectable in Add Build (this confirms
+      Distribution Preparation **App Store Connect** in the Archive action).
 - [ ] Two-device iCloud check: seen stories on the iPhone are skipped on the iPad, and a story
       unsaved on one device disappears on the other.
 - [ ] Content Rights answer (third-party content: Hacker News stories and comments, article reader

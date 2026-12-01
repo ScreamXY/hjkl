@@ -119,7 +119,7 @@ the website, `?` the list of shortcuts. See the README for the table.
 
 ## Next steps (ideas, not promises)
 
-- Check the Mac app by hand; set up an Xcode Cloud workflow and TestFlight when the app is ready.
+- Check the Mac app by hand.
 - Icon Composer `.icon` file for real Liquid Glass icon layers.
 - A reading history.
 - Daily edition: "today's 30", like a newspaper you can finish.
