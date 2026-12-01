@@ -6,7 +6,7 @@ are in the portal's `RELEASE.md`.
 ## Prepared in source
 
 - [x] Portal card, support page and privacy policy (`ScreamXY/screamxy.github.io`, `apps/hjkl/`),
-      drafted 1 December 2026. Not published until the portal change is pushed to `main`.
+      published 1 December 2026 (portal commit `a163079`, all three pages answer 200).
 - [x] In-app links: Settings → About shows "Help and contact", "Privacy policy" and
       `screamcode@gmail.com` (`App/HjklLinks.swift`).
 - [x] Privacy manifest: no collected data, `UserDefaults` reason `CA92.1`. Export compliance:
