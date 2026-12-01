@@ -131,6 +131,17 @@ final class PagerUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Keyboard"].waitForExistence(timeout: 5), "the button opens the keyboard shortcuts")
     }
 
+    /// The "all caught up" page says whether the feed has stories the reader has not seen. All
+    /// three stories of the offline Top feed are on screen, so there is nothing new.
+    func testCaughtUpPageSaysWhetherThereIsAnythingNew() throws {
+        try launch(readyWhen: .storyShown)
+        for _ in 1...3 {
+            app.typeKey("j", modifierFlags: [])
+        }
+        XCTAssertTrue(app.staticTexts["You're all caught up"].waitForExistence(timeout: 5))
+        expectLabel("new-story-check", startingWith: "Nothing new in the first 30 of Top", file: #filePath, line: #line)
+    }
+
     func testRotationKeepsPage() throws {
         try launch(readyWhen: .firstStoryHasArticle)
         app.swipeLeft()

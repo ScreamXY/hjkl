@@ -7,11 +7,13 @@ public struct FeedQueue: Hashable, Sendable {
     /// How many ids were skipped because they were seen before.
     public private(set) var hiddenSeenCount: Int
 
-    public init(ids: [Int], seen: Set<Int> = [], hideSeen: Bool = false) {
+    /// `shown` are ids that are already on screen. They are left out and do not count as
+    /// hidden, so a queue made from a fresh ranking brings only stories that are new to the list.
+    public init(ids: [Int], seen: Set<Int> = [], hideSeen: Bool = false, shown: Set<Int> = []) {
         var unique = Set<Int>()
         var ordered: [Int] = []
         var hidden = 0
-        for id in ids where unique.insert(id).inserted {
+        for id in ids where unique.insert(id).inserted && !shown.contains(id) {
             if hideSeen && seen.contains(id) {
                 hidden += 1
             } else {

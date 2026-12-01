@@ -31,6 +31,7 @@ struct HjklApp: App {
 struct RootView: View {
     @SceneStorage("selectedFeed") private var selection: Feed = .top
     @State private var models = Dictionary(uniqueKeysWithValues: Feed.allCases.map { ($0, FeedModel(feed: $0)) })
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $selection) {
@@ -47,6 +48,13 @@ struct RootView: View {
         #if os(iOS)
         .tabBarMinimizeBehavior(.onScrollDown)
         #endif
+        // Back after a break: the feed on screen catches up with the ranking of now. Other
+        // feeds do it when their tab appears.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, let model = models[selection] {
+                Task { await model.freshenIfStale() }
+            }
+        }
         #if DEBUG
         .onAppear {
             if let feed = DebugLaunch.feed {

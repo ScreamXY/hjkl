@@ -350,6 +350,9 @@ struct CaughtUpPage: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            if let check = model.newStoryCheck {
+                newStories(check)
+            }
 
             VStack(spacing: 10) {
                 if model.canLoadMore {
@@ -396,6 +399,27 @@ struct CaughtUpPage: View {
 
     private var title: String {
         model.feed == .saved && model.stories.isEmpty ? "Nothing saved yet" : "You're all caught up"
+    }
+
+    /// The answer to "did I miss something?", so nobody has to reload just in case.
+    private func newStories(_ check: FeedModel.NewStoryCheck) -> some View {
+        let first = "the first \(FeedModel.batchSize) of \(model.feed.title)"
+        let text = switch check.count {
+        case 0: "Nothing new in \(first)"
+        case 1: "1 new story in \(first)"
+        default: "\(check.count) new stories in \(first)"
+        }
+        return VStack(spacing: 4) {
+            Label(text, systemImage: check.count == 0 ? "checkmark" : "sparkle")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(check.count == 0 ? Color.secondary : Color.hnOrange)
+            Text("Checked at \(check.checkedAt.formatted(date: .omitted, time: .shortened))")
+                .font(.footnote)
+                .foregroundStyle(.tertiary)
+        }
+        .multilineTextAlignment(.center)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("new-story-check")
     }
 
     private var summary: String {

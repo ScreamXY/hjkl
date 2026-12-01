@@ -26,6 +26,8 @@ final class FeedModel {
     /// The last "load more" brought nothing because the requests failed.
     private(set) var loadMoreFailed = false
     private(set) var hiddenSeenCount = 0
+    /// What the "all caught up" page says about the feed right now. Nil until it looked.
+    private(set) var newStoryCheck: NewStoryCheck?
     /// The page on screen: a story id, or `endID`.
     var currentID: Int?
     /// The horizontal page of each story, as an index into its pages.
@@ -40,8 +42,11 @@ final class FeedModel {
     @ObservationIgnored private var pastPage = 0
     @ObservationIgnored private var showsSeenStories = false
     @ObservationIgnored private var loadedSavedVersion = -1
-    /// Goes up with every reload. A load that finishes under an older number was superseded
-    /// (Refresh, another day) and its result is dropped.
+    /// The latest Firebase list of the feed, with the time it was fetched.
+    @ObservationIgnored private var ranking: Ranking?
+    @ObservationIgnored private var isFreshening = false
+    /// Goes up with every reload and "load more". A load that finishes under an older number
+    /// was superseded (Refresh, another day, more stories) and its result is dropped.
     @ObservationIgnored private var generation = 0
     /// The page the reader moved to in each story, so it stays on screen when the pages around
     /// it change (the article arrives, the device rotates).
@@ -52,6 +57,19 @@ final class FeedModel {
         var stories: [Story]
         var queue = FeedQueue(ids: [])
         var canLoadMore = false
+        /// The ranking the queue was made from, when the load fetched one.
+        var ranking: Ranking?
+    }
+
+    struct Ranking {
+        let ids: [Int]
+        let fetchedAt: Date
+    }
+
+    /// How many of the first stories of the feed's ranking the reader has not seen.
+    struct NewStoryCheck: Equatable {
+        let count: Int
+        let checkedAt: Date
     }
 
     private var services: Services { .shared }
@@ -66,7 +84,14 @@ final class FeedModel {
     func loadIfNeeded() async {
         if phase == .idle || (feed == .saved && loadedSavedVersion != services.saved.version) {
             await reload()
+        } else {
+            await freshenIfStale()
         }
+    }
+
+    /// Seen stories are left out of the queue (the setting, unless the reader asked for them).
+    private var hidesSeen: Bool {
+        feed.hidesSeenStories && Preferences.skipsSeenStories && !showsSeenStories
     }
 
     func reload(includingSeen: Bool = false) async {
@@ -86,6 +111,8 @@ final class FeedModel {
             queue = batch.queue
             canLoadMore = batch.canLoadMore
             hiddenSeenCount = batch.queue.hiddenSeenCount
+            ranking = batch.ranking
+            newStoryCheck = nil
             pastPage = 0
             pageIndex = [:]
             chosenPage = [:]
@@ -128,9 +155,11 @@ final class FeedModel {
             let comments = try await client.latestComments(before: nil, count: Self.batchSize)
             return Batch(stories: comments, canLoadMore: !comments.isEmpty)
         default:
-            let ids = try await client.ids(for: feed)
-            let queue = FeedQueue(ids: ids, seen: services.seen.list.all, hideSeen: feed.hidesSeenStories && Preferences.skipsSeenStories && !showsSeenStories)
-            return try await batch(from: queue, client: client)
+            let ranking = try await fetchRanking()
+            let queue = FeedQueue(ids: ranking.ids, seen: services.seen.list.all, hideSeen: hidesSeen)
+            var batch = try await batch(from: queue, client: client)
+            batch.ranking = ranking
+            return batch
         }
     }
 
@@ -147,16 +176,29 @@ final class FeedModel {
             let comments = try await client.latestComments(before: oldest, count: Self.batchSize)
             return Batch(stories: comments, canLoadMore: !comments.isEmpty)
         default:
-            return try await batch(from: queue, client: client)
+            // The ranking of now, not the one from the first load, which may be hours old.
+            // Without it (offline), the old queue still works.
+            guard let ranking = try? await fetchRanking() else {
+                return try await batch(from: queue, client: client)
+            }
+            let queue = FeedQueue(ids: ranking.ids, seen: services.seen.list.all, hideSeen: hidesSeen, shown: Set(stories.map(\.id)))
+            var batch = try await batch(from: queue, client: client)
+            batch.ranking = ranking
+            return batch
         }
+    }
+
+    private func fetchRanking() async throws -> Ranking {
+        let ids = try await services.client.ids(for: feed)
+        return Ranking(ids: ids, fetchedAt: .now)
     }
 
     /// Loads the next stories of a queue and returns them with the queue that is left. Ids
     /// whose request failed go back to its front, so they come with the next batch. Throws
     /// when the whole batch failed.
-    private func batch(from queue: FeedQueue, client: HNClient) async throws -> Batch {
+    private func batch(from queue: FeedQueue, client: HNClient, count: Int = FeedModel.batchSize) async throws -> Batch {
         var queue = queue
-        let loaded = await client.stories(queue.next(Self.batchSize))
+        let loaded = await client.stories(queue.next(count))
         if loaded.stories.isEmpty, let error = loaded.error {
             throw error
         }
@@ -169,6 +211,8 @@ final class FeedModel {
         guard canLoadMore, !isLoadingMore, phase == .loaded else {
             return
         }
+        // A new number, so a freshening or check that is still running is dropped.
+        generation += 1
         let generation = generation
         isLoadingMore = true
         loadMoreFailed = false
@@ -186,6 +230,11 @@ final class FeedModel {
         }
         queue = batch.queue
         canLoadMore = batch.canLoadMore
+        if let ranking = batch.ranking {
+            self.ranking = ranking
+            hiddenSeenCount = batch.queue.hiddenSeenCount
+        }
+        newStoryCheck = nil
         let known = Set(stories.map(\.id))
         let fresh = batch.stories.filter { !known.contains($0.id) }
         stories.append(contentsOf: fresh)
@@ -194,6 +243,78 @@ final class FeedModel {
                 currentID = first.id
             }
         }
+    }
+
+    // MARK: Freshness
+
+    /// After a break (back in the app, back in this tab) with a ranking older than half an
+    /// hour: the story on screen and the ones before it stay, the ones after it follow the
+    /// ranking of now. On the "all caught up" page it looks for new stories instead.
+    func freshenIfStale() async {
+        guard feed.firebaseList != nil, phase == .loaded, !isLoadingMore, !isFreshening,
+              let ranking, FeedFreshness.isStale(fetchedAt: ranking.fetchedAt)
+        else {
+            return
+        }
+        guard currentID != Self.endID, currentIndex != nil else {
+            await checkForNewStories()
+            return
+        }
+        let generation = generation
+        isFreshening = true
+        defer { isFreshening = false }
+        guard let fresh = try? await fetchRanking(), generation == self.generation, let index = currentIndex else {
+            return
+        }
+        let kept = Set(stories[...index].map(\.id))
+        let freshQueue = FeedQueue(ids: fresh.ids, seen: services.seen.list.all, hideSeen: hidesSeen, shown: kept)
+        let room = stories.count - kept.count
+        var loaded: Batch? = Batch(stories: [], queue: freshQueue, canLoadMore: !freshQueue.isEmpty)
+        if room > 0 {
+            loaded = try? await batch(from: freshQueue, client: services.client, count: room)
+        }
+        // The reader may have moved on meanwhile; the stories up to the current one stay.
+        guard let batch = loaded, generation == self.generation, !isLoadingMore, let current = currentIndex else {
+            return
+        }
+        stories = FeedFreshness.replacingUpcoming(in: stories, after: current, with: batch.stories)
+        queue = batch.queue
+        canLoadMore = batch.canLoadMore
+        hiddenSeenCount = batch.queue.hiddenSeenCount
+        self.ranking = fresh
+        newStoryCheck = nil
+        let ids = Set(stories.map(\.id))
+        pages = pages.filter { ids.contains($0.key) }
+        contents = contents.filter { ids.contains($0.key) }
+        pageIndex = pageIndex.filter { ids.contains($0.key) }
+        chosenPage = chosenPage.filter { ids.contains($0.key) }
+        updateContents(with: batch.stories)
+        storyDidAppear(currentID)
+    }
+
+    /// For the "all caught up" page: how many of the first stories of the ranking of now the
+    /// reader has not seen. Uses the ranking of the last load when it is less than a minute old.
+    func checkForNewStories() async {
+        guard feed.firebaseList != nil, phase == .loaded else {
+            return
+        }
+        let generation = generation
+        let latest: Ranking
+        if let ranking, Date.now.timeIntervalSince(ranking.fetchedAt) < 60 {
+            latest = ranking
+        } else {
+            guard let fresh = try? await fetchRanking(), generation == self.generation else {
+                return
+            }
+            latest = fresh
+            ranking = fresh
+        }
+        // Only for the page that asked: "load more" may have moved the reader on meanwhile.
+        guard currentID == Self.endID else {
+            return
+        }
+        let count = FeedFreshness.newStoryCount(in: latest.ids, first: Self.batchSize, seen: services.seen.list.all, shown: Set(stories.map(\.id)))
+        newStoryCheck = NewStoryCheck(count: count, checkedAt: latest.fetchedAt)
     }
 
     func changeDay(by days: Int) async {
@@ -226,6 +347,10 @@ final class FeedModel {
 
     /// Marks the story as seen and starts loading it and its neighbours.
     func storyDidAppear(_ id: Int?) {
+        if id == Self.endID {
+            Task { await checkForNewStories() }
+            return
+        }
         guard let id, let index = stories.firstIndex(where: { $0.id == id }) else {
             return
         }
