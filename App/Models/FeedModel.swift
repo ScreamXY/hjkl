@@ -45,9 +45,9 @@ final class FeedModel {
     /// The Firebase list of the feed that the queue and the stories after the current one come
     /// from, with the time it was fetched. When it is old, `freshenIfStale` replaces them.
     @ObservationIgnored private var ranking: Ranking?
-    /// The list the "all caught up" page last looked at. It changed no stories, so it does not
-    /// count as `ranking`.
-    @ObservationIgnored private var checkedRanking: Ranking?
+    /// The latest Firebase list of the feed, from any load or check. "Anything new?" and "load
+    /// more" use it again while it is younger than `FeedFreshness.reuseAge`.
+    @ObservationIgnored private var latestRanking: Ranking?
     @ObservationIgnored private var isFreshening = false
     /// Goes up with every reload and "load more". A load that finishes under an older number
     /// was superseded (Refresh, another day, more stories) and its result is dropped.
@@ -110,7 +110,6 @@ final class FeedModel {
             guard generation == self.generation else {
                 return
             }
-            let ids = Set(batch.stories.map(\.id))
             stories = batch.stories
             queue = batch.queue
             canLoadMore = batch.canLoadMore
@@ -121,8 +120,7 @@ final class FeedModel {
             pageIndex = [:]
             chosenPage = [:]
             // The pagers of stories that stay on screen do not report their pages again.
-            pages = pages.filter { ids.contains($0.key) }
-            contents = contents.filter { ids.contains($0.key) }
+            forgetStories(notIn: Set(batch.stories.map(\.id)))
             updateContents(with: batch.stories)
             phase = .loaded
             currentID = batch.stories.first?.id ?? Self.endID
@@ -159,11 +157,7 @@ final class FeedModel {
             let comments = try await client.latestComments(before: nil, count: Self.batchSize)
             return Batch(stories: comments, canLoadMore: !comments.isEmpty)
         default:
-            let ranking = try await fetchRanking()
-            let queue = FeedQueue(ids: ranking.ids, seen: services.seen.list.all, hideSeen: hidesSeen)
-            var batch = try await batch(from: queue, client: client)
-            batch.ranking = ranking
-            return batch
+            return try await batch(from: fetchRanking())
         }
     }
 
@@ -180,29 +174,44 @@ final class FeedModel {
             let comments = try await client.latestComments(before: oldest, count: Self.batchSize)
             return Batch(stories: comments, canLoadMore: !comments.isEmpty)
         default:
-            // The ranking of now, not the one from the first load, which may be hours old.
-            // Without it (offline), the old queue still works.
-            guard let ranking = try? await fetchRanking() else {
-                return try await batch(from: queue, client: client)
+            // The ranking of now (the "all caught up" page usually just fetched it), not the one
+            // from the first load, which may be hours old. Without it (offline), the old queue
+            // still works.
+            guard let ranking = try? await recentRanking() else {
+                return try await batch(from: queue)
             }
-            let queue = FeedQueue(ids: ranking.ids, seen: services.seen.list.all, hideSeen: hidesSeen, shown: Set(stories.map(\.id)))
-            var batch = try await batch(from: queue, client: client)
-            batch.ranking = ranking
-            return batch
+            return try await batch(from: ranking, shown: Set(stories.map(\.id)))
         }
     }
 
     private func fetchRanking() async throws -> Ranking {
-        let ids = try await services.client.ids(for: feed)
-        return Ranking(ids: ids, fetchedAt: .now)
+        let ranking = Ranking(ids: try await services.client.ids(for: feed), fetchedAt: .now)
+        latestRanking = ranking
+        return ranking
+    }
+
+    /// The latest ranking while it is younger than `FeedFreshness.reuseAge`, else the one of now.
+    private func recentRanking() async throws -> Ranking {
+        if let latestRanking, !FeedFreshness.isStale(fetchedAt: latestRanking.fetchedAt, maximumAge: FeedFreshness.reuseAge) {
+            return latestRanking
+        }
+        return try await fetchRanking()
+    }
+
+    /// The next stories of a ranking: the ones not in `shown` and, with the setting, not seen.
+    private func batch(from ranking: Ranking, shown: Set<Int> = [], count: Int = FeedModel.batchSize) async throws -> Batch {
+        let queue = FeedQueue(ids: ranking.ids, seen: services.seen.list.all, hideSeen: hidesSeen, shown: shown)
+        var batch = try await batch(from: queue, count: count)
+        batch.ranking = ranking
+        return batch
     }
 
     /// Loads the next stories of a queue and returns them with the queue that is left. Ids
     /// whose request failed go back to its front, so they come with the next batch. Throws
     /// when the whole batch failed.
-    private func batch(from queue: FeedQueue, client: HNClient, count: Int = FeedModel.batchSize) async throws -> Batch {
+    private func batch(from queue: FeedQueue, count: Int = FeedModel.batchSize) async throws -> Batch {
         var queue = queue
-        let loaded = await client.stories(queue.next(count))
+        let loaded = await services.client.stories(queue.next(count))
         if loaded.stories.isEmpty, let error = loaded.error {
             throw error
         }
@@ -256,15 +265,15 @@ final class FeedModel {
     /// hour: the story on screen and the ones before it stay, the ones after it follow the
     /// ranking of now. On the "all caught up" page it looks for new stories instead.
     func freshenIfStale() async {
-        guard feed.firebaseList != nil, phase == .loaded, !isLoadingMore, !isFreshening,
-              let ranking, FeedFreshness.isStale(fetchedAt: ranking.fetchedAt)
-        else {
+        // Only feeds with a ranking (Firebase lists) have one to freshen.
+        guard phase == .loaded, !isLoadingMore, !isFreshening, let ranking, FeedFreshness.isStale(fetchedAt: ranking.fetchedAt) else {
             return
         }
-        guard currentID != Self.endID, currentIndex != nil else {
+        guard currentIndex != nil else {
             await checkForNewStories()
             return
         }
+        // "Load more" and reloads raise the generation, so a result under an older one is dropped.
         let generation = generation
         isFreshening = true
         defer { isFreshening = false }
@@ -272,31 +281,21 @@ final class FeedModel {
             return
         }
         let kept = Set(stories[...index].map(\.id))
-        let freshQueue = FeedQueue(ids: fresh.ids, seen: services.seen.list.all, hideSeen: hidesSeen, shown: kept)
-        let room = stories.count - kept.count
-        var loaded: Batch? = Batch(stories: [], queue: freshQueue, canLoadMore: !freshQueue.isEmpty)
-        if room > 0 {
-            loaded = try? await batch(from: freshQueue, client: services.client, count: room)
-        }
-        // The reader may have moved on meanwhile; the stories up to the current one stay.
-        guard let batch = loaded, generation == self.generation, !isLoadingMore, let current = currentIndex else {
+        guard let batch = try? await batch(from: fresh, shown: kept, count: stories.count - kept.count),
+              generation == self.generation,
+              // The reader may have moved on meanwhile; the stories up to the current one stay.
+              let current = currentIndex
+        else {
             return
         }
-        stories = FeedFreshness.replacingUpcoming(in: stories, after: current, with: batch.stories)
-        // Fewer fresh stories fit when the reader moved on; the others go back to the queue.
-        let placed = Set(stories.map(\.id))
-        var upcoming = batch.queue
-        upcoming.putBack(batch.stories.map(\.id).filter { !placed.contains($0) })
-        queue = upcoming
-        canLoadMore = !upcoming.isEmpty
+        let upcoming = FeedFreshness.replacingUpcoming(in: stories, after: current, with: batch.stories, queue: batch.queue)
+        stories = upcoming.stories
+        queue = upcoming.queue
+        canLoadMore = !queue.isEmpty
         hiddenSeenCount = batch.queue.hiddenSeenCount
         self.ranking = fresh
         newStoryCheck = nil
-        let ids = Set(stories.map(\.id))
-        pages = pages.filter { ids.contains($0.key) }
-        contents = contents.filter { ids.contains($0.key) }
-        pageIndex = pageIndex.filter { ids.contains($0.key) }
-        chosenPage = chosenPage.filter { ids.contains($0.key) }
+        forgetStories(notIn: Set(stories.map(\.id)))
         updateContents(with: batch.stories)
         storyDidAppear(currentID)
     }
@@ -308,16 +307,8 @@ final class FeedModel {
             return
         }
         let generation = generation
-        let latest: Ranking
-        let recent = [ranking, checkedRanking].compactMap { $0 }.max { $0.fetchedAt < $1.fetchedAt }
-        if let recent, Date.now.timeIntervalSince(recent.fetchedAt) < 60 {
-            latest = recent
-        } else {
-            guard let fresh = try? await fetchRanking(), generation == self.generation else {
-                return
-            }
-            latest = fresh
-            checkedRanking = fresh
+        guard let latest = try? await recentRanking(), generation == self.generation else {
+            return
         }
         // Only for the page that asked: "load more" may have moved the reader on meanwhile.
         guard currentID == Self.endID else {
@@ -337,6 +328,14 @@ final class FeedModel {
     }
 
     // MARK: Story content
+
+    /// Drops what is kept per story for the stories that are no longer in the list.
+    private func forgetStories(notIn ids: Set<Int>) {
+        pages = pages.filter { ids.contains($0.key) }
+        contents = contents.filter { ids.contains($0.key) }
+        pageIndex = pageIndex.filter { ids.contains($0.key) }
+        chosenPage = chosenPage.filter { ids.contains($0.key) }
+    }
 
     func content(for story: Story) -> StoryContent {
         if let content = contents[story.id] {

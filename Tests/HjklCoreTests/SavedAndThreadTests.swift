@@ -3,10 +3,6 @@ import Testing
 @testable import HjklCore
 
 @Suite struct SavedListTests {
-    func story(_ id: Int, points: Int = 1) -> Story {
-        Story(id: id, kind: .story, title: "Story \(id)", url: URL(string: "https://e.com/\(id)"), points: points, date: Date(timeIntervalSince1970: 0))
-    }
-
     @Test func togglesNewestFirst() {
         var list = SavedList()
         let savedFirst = list.toggle(story(1), at: Date(timeIntervalSince1970: 10))

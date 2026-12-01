@@ -96,26 +96,19 @@ public struct SavedList: Hashable, Codable, Sendable {
     /// later one counts; this list's copy wins a tie, because a synced copy may be compacted.
     /// A removal takes out the saves up to its date; a later save brings the story back.
     public func merged(with other: SavedList) -> SavedList {
-        var removedAt: [Int: Date] = [:]
-        for removal in removals + other.removals {
-            removedAt[removal.id] = max(removedAt[removal.id] ?? .distantPast, removal.removedAt)
-        }
-        var saved: [Int: SavedStory] = [:]
-        for item in items {
-            saved[item.id] = item
-        }
-        for item in other.items where item.savedAt > (saved[item.id]?.savedAt ?? .distantPast) {
-            saved[item.id] = item
+        let removedAt = Dictionary((removals + other.removals).map { ($0.id, $0.removedAt) }, uniquingKeysWith: max)
+        // This list's items come first, so they win a tie.
+        let saved = Dictionary((items + other.items).map { ($0.id, $0) }) { kept, next in
+            next.savedAt > kept.savedAt ? next : kept
         }
         let kept = saved.values.filter { item in
             removedAt[item.id].map { item.savedAt > $0 } ?? true
         }
         let keptIDs = Set(kept.map(\.id))
-        let merged = SavedList(
+        return SavedList(
             items: kept,
             removals: removedAt.filter { !keptIDs.contains($0.key) }.map { SavedRemoval(id: $0.key, removedAt: $0.value) }
         )
-        return merged == self ? self : merged
     }
 
     /// A copy for iCloud: without the Ask HN text and comment ids (the app loads them again),

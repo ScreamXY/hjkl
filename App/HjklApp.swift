@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct HjklApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     init() {
         // Cover images and article images come from many sites; keep them around while scrolling.
         URLCache.shared = URLCache(memoryCapacity: 64 * 1_024 * 1_024, diskCapacity: 256 * 1_024 * 1_024)
@@ -20,6 +22,12 @@ struct HjklApp: App {
         #if os(macOS)
         .defaultSize(width: 1_100, height: 820)
         #endif
+        // The whole app, not one window: what waits to go to iCloud goes before it is suspended.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                Services.shared.sync.flush()
+            }
+        }
 
         #if os(macOS)
         Settings {
@@ -54,9 +62,6 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let model = models[selection] {
                 Task { await model.freshenIfStale() }
-            }
-            if phase == .background {
-                Services.shared.sync.flush()
             }
         }
         #if DEBUG

@@ -375,7 +375,7 @@ struct CaughtUpPage: View {
                     Button {
                         Task { await model.reload(includingSeen: true) }
                     } label: {
-                        Text(model.hiddenSeenCount == 1 ? "Show 1 story you have seen" : "Show \(model.hiddenSeenCount) stories you have seen")
+                        Text("Show \(model.hiddenSeenCount) \(model.hiddenSeenCount == 1 ? "story" : "stories") you have seen")
                             .frame(maxWidth: 260)
                     }
                     .buttonStyle(.glass)
@@ -409,10 +409,11 @@ struct CaughtUpPage: View {
         case 1: "1 new story in \(first)"
         default: "\(check.count) new stories in \(first)"
         }
+        let hasNew = check.count > 0
         return VStack(spacing: 4) {
-            Label(text, systemImage: check.count == 0 ? "checkmark" : "sparkle")
+            Label(text, systemImage: hasNew ? "sparkle" : "checkmark")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(check.count == 0 ? Color.secondary : Color.hnOrange)
+                .foregroundStyle(hasNew ? Color.hnOrange : Color.secondary)
             Text("Checked at \(check.checkedAt.formatted(date: .omitted, time: .shortened))")
                 .font(.footnote)
                 .foregroundStyle(.tertiary)

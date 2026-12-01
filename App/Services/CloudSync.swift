@@ -54,35 +54,43 @@ final class CloudSync {
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
             object: nil,
             queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] notification in
+            // Only the lists another device changed.
+            let keys = (notification.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey] as? [String]).map(Set.init)
             MainActor.assumeIsolated {
-                self?.syncNow()
+                self?.syncNow(keys: keys)
             }
         }
         syncNow()
     }
 
     /// Merges the copies in iCloud into the lists on this device and writes the result back.
-    /// Runs at launch, when another device changed a list, and when the setting is turned on.
-    func syncNow() {
+    /// Runs at launch, when another device changed a list (`keys`: the ones it changed; nil for
+    /// all), and when the setting is turned on.
+    ///
+    /// A list nobody has changed yet is not written. On a new device the copy in iCloud may not
+    /// be downloaded yet, and the empty list would take its place there.
+    func syncNow(keys: Set<String>? = nil) {
         guard isEnabled else {
             return
         }
         store.synchronize()
-        let decoder = JSONDecoder()
-        if let data = store.data(forKey: Key.seen), let remote = try? decoder.decode(SeenList.self, from: data) {
-            seen.merge(remote)
+        if keys?.contains(Key.seen) ?? true {
+            let remote = stored(SeenList.self, forKey: Key.seen)
+            if let remote {
+                seen.merge(remote)
+            }
+            if seen.list != remote ?? SeenList() {
+                pushSeen()
+            }
         }
-        if let data = store.data(forKey: Key.saved), let remote = try? decoder.decode(SavedList.self, from: data) {
-            saved.merge(remote)
-        }
-        // A list nobody has changed yet is not written. On a new device the copy in iCloud may
-        // not be downloaded yet, and the empty list would take its place there.
-        if seen.list != SeenList() {
-            pushSeen()
-        }
-        if saved.list != SavedList() {
-            pushSaved()
+        if keys?.contains(Key.saved) ?? true {
+            if let remote = stored(SavedList.self, forKey: Key.saved) {
+                saved.merge(remote)
+            }
+            if saved.list != SavedList() {
+                pushSaved()
+            }
         }
     }
 
@@ -106,18 +114,28 @@ final class CloudSync {
     private func pushSeen() {
         pendingSeenPush?.cancel()
         pendingSeenPush = nil
+        guard isEnabled else {
+            return
+        }
         write(seen.list, forKey: Key.seen)
     }
 
     private func pushSaved() {
+        guard isEnabled else {
+            return
+        }
         write(saved.list.compacted(byteLimit: Self.savedByteLimit), forKey: Key.saved)
+    }
+
+    private func stored<Value: Decodable>(_ type: Value.Type, forKey key: String) -> Value? {
+        store.data(forKey: key).flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 
     private func write(_ value: some Encodable, forKey key: String) {
         let encoder = JSONEncoder()
         // The same list always gives the same bytes, so an unchanged list is not written again.
         encoder.outputFormatting = .sortedKeys
-        guard isEnabled, let data = try? encoder.encode(value), store.data(forKey: key) != data else {
+        guard let data = try? encoder.encode(value), store.data(forKey: key) != data else {
             return
         }
         store.set(data, forKey: key)

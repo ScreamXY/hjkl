@@ -2,14 +2,6 @@ import Foundation
 import Testing
 @testable import HjklCore
 
-private func story(_ id: Int, text: String? = nil) -> Story {
-    Story(id: id, kind: .story, title: "Story \(id)", url: URL(string: "https://e.com/\(id)"), date: Date(timeIntervalSince1970: 0), textHTML: text, rankedCommentIDs: text == nil ? [] : [1, 2, 3])
-}
-
-private func date(_ seconds: TimeInterval) -> Date {
-    Date(timeIntervalSince1970: seconds)
-}
-
 @Suite struct SeenListSyncTests {
     @Test func readsTheOldPlainArrayFormat() throws {
         let list = try JSONDecoder().decode(SeenList.self, from: Data("[3,1,2]".utf8))
