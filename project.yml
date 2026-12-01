@@ -50,6 +50,11 @@ targets:
         excludes:
           - "Resources/Reader/*.md"
       - path: Sources/HjklCore
+    # iCloud key-value storage syncs the seen and saved stories (App/Services/CloudSync.swift).
+    entitlements:
+      path: App/Hjkl.entitlements
+      properties:
+        com.apple.developer.ubiquity-kvstore-identifier: $(TeamIdentifierPrefix)$(CFBundleIdentifier)
     settings:
       base:
         PRODUCT_NAME: hjkl

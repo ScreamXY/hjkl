@@ -6,17 +6,20 @@ enum Preferences {
     static let skipSeenStories = "skipSeenStories"
     static let showsSummaries = "showsSummaries"
     static let commentsLayout = "commentsLayout"
+    static let syncsWithICloud = "syncsWithICloud"
 
     static func register() {
         UserDefaults.standard.register(defaults: [
             skipSeenStories: true,
             showsSummaries: true,
             commentsLayout: CommentsLayout.pages.rawValue,
+            syncsWithICloud: true,
         ])
     }
 
     static var skipsSeenStories: Bool { UserDefaults.standard.bool(forKey: skipSeenStories) }
     static var summariesEnabled: Bool { UserDefaults.standard.bool(forKey: showsSummaries) }
+    static var iCloudSyncEnabled: Bool { UserDefaults.standard.bool(forKey: syncsWithICloud) }
 }
 
 /// How the comments screen shows a thread.

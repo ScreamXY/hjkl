@@ -34,8 +34,15 @@ the product.
   `-hjkl.story`, `-hjkl.page`, `-hjkl.comments YES`, `-hjkl.thread`, `-hjkl.threadPage`,
   `-hjkl.shortcuts YES`, `-hjkl.settings YES`, `-hjkl.readerDelay <seconds>` (a slow article).
   Preferences can be set the same way, e.g. `-skipSeenStories NO` or `-commentsLayout list`.
-- User data stays on the device: seen story ids in `UserDefaults`, saved stories in
-  `Application Support/saved-stories.json`. Settings keys live in `App/Models/Preferences.swift`.
+- User data stays on the device and in the reader's own iCloud, never on a server of ours: seen
+  story ids in `UserDefaults`, saved stories in `Application Support/saved-stories.json`, and both
+  in iCloud key-value storage (`App/Services/CloudSync.swift`, 1 MB in all, entitlement in
+  `project.yml`). Lists from iCloud are merged with `SeenList.merged(with:)` and
+  `SavedList.merged(with:)` (core, tested); keep old local formats decodable. The offline UI tests
+  never sync. Settings keys live in `App/Models/Preferences.swift`.
+- Feeds stay current without refreshing on their own (`FeedFreshness`): "load more" uses the
+  ranking of now, a return after 30 minutes replaces only the stories after the one on screen,
+  and the "all caught up" page says whether there is anything new. No badges.
 - Every pager (stories, story pages, comment threads, replies) uses `App/Views/Pager.swift`, and
   every key binding goes through `KeyInterpreter` (`HjklCore`, tested). Keep the feed and the
   comments consistent. The pager works out the page from the scroll offset. Do not go back to

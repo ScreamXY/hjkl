@@ -14,10 +14,14 @@ every list has an end.
 - **Comments:** one tap opens them full screen, and they page the same way. Up/down for the next
   top-level thread, left/right through its replies. Each reply shows whom it answers. A classic
   threaded list is one tap away.
-- **Saved stories:** tap the bookmark (or press `s`); the Saved feed keeps them on the device.
+- **Saved stories:** tap the bookmark (or press `s`); the Saved feed keeps them.
 - **Sharing:** share the article, the HN discussion, a comment, or the TL;DR as text.
 - **Finite feed:** 30 stories per batch, then "You're all caught up". You choose to load more.
-  Stories you have seen are skipped next time (a setting, on by default).
+  Stories you have seen are skipped next time (a setting, on by default). "Load more" and a
+  return after a break follow the ranking of now, and the end of a batch says whether there is
+  anything new, so nobody has to reload just in case.
+- **iCloud sync:** seen and saved stories are the same on iPhone, iPad and Mac, through the
+  reader's own iCloud (a setting, on by default).
 - **Keyboard first on iPad and Mac:** arrows, PgUp/PgDn, Home/End, and Vim keys. That is the name.
 
 Read-only. No login, no account, no tracking, no ads.

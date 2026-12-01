@@ -13,6 +13,7 @@
 		0C7A538CFDA71925AD454488 /* CoverPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D820C47BE94CD8E24C59ABB /* CoverPage.swift */; };
 		1442D92217CE82B4B9C37323 /* ReaderPaginator.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF7770ED6F99D5870AFF72C2 /* ReaderPaginator.swift */; };
 		1879C1D1E7B92A4D93A46285 /* CommentsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D54230AA618B75D3C472C8F /* CommentsScreen.swift */; };
+		1D82FC171DD5918D8E5665F5 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78FF84F6D821F7FBA66BD1CB /* CloudSync.swift */; };
 		1F5ED1AC2368D105B7C6A706 /* Summarizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 400C74A28ACD4AEBF4A0F637 /* Summarizer.swift */; };
 		264F4153AF72850FAC14BA3A /* Readability.js in Resources */ = {isa = PBXBuildFile; fileRef = 5148A28A25A02E43506AF1ED /* Readability.js */; };
 		26687371FC7FA83A591C0FBF /* FeedScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEACC859E10925960A25CE28 /* FeedScreen.swift */; };
@@ -80,6 +81,7 @@
 		2F44F065AE6E228F99DE45B8 /* ReaderPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPages.swift; sourceTree = "<group>"; };
 		30CC50E87B762E91ABDA3642 /* pages.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = pages.html; sourceTree = "<group>"; };
 		32362950837AA1B10BB8EC1C /* APIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIModels.swift; sourceTree = "<group>"; };
+		33AE4A07C0010888C12C4E60 /* Hjkl.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Hjkl.entitlements; sourceTree = "<group>"; };
 		33C6AA25220C817360722BF5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3929966F6C0524B41D941CE9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		3DD6F23B67462F61448BC67F /* OfflineData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineData.swift; sourceTree = "<group>"; };
@@ -97,6 +99,7 @@
 		58436785FA6EE00A01E48C32 /* keys.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = keys.html; sourceTree = "<group>"; };
 		6485AD8C7A51260E4DA0EA7F /* HNClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HNClient.swift; sourceTree = "<group>"; };
 		6A4CE95399865B4BC7B31798 /* SummaryPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryPrompt.swift; sourceTree = "<group>"; };
+		78FF84F6D821F7FBA66BD1CB /* CloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSync.swift; sourceTree = "<group>"; };
 		7A36EACE18342EAEC8188EF4 /* FeedQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedQueue.swift; sourceTree = "<group>"; };
 		7ACA1F6F5E31F379B8E07604 /* HNHTML.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HNHTML.swift; sourceTree = "<group>"; };
 		7B9F90A681EC95D76D41F9EC /* Story.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Story.swift; sourceTree = "<group>"; };
@@ -204,6 +207,7 @@
 				AE39B2B43E3A0A1A4882CF26 /* Resources */,
 				D96A1F2A95F1962908158854 /* Services */,
 				41D6DA44413112E0DEE98CD2 /* Views */,
+				33AE4A07C0010888C12C4E60 /* Hjkl.entitlements */,
 				C59F0515E25C5FC1759A96A0 /* HjklApp.swift */,
 			);
 			path = App;
@@ -260,6 +264,7 @@
 		D96A1F2A95F1962908158854 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				78FF84F6D821F7FBA66BD1CB /* CloudSync.swift */,
 				25BD961420416F3EBC7A4637 /* ReaderExtractor.swift */,
 				950EC6D5ED9DDD105D1426B0 /* Services.swift */,
 				400C74A28ACD4AEBF4A0F637 /* Summarizer.swift */,
@@ -400,6 +405,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B558C4B91AB3F972AE2EF43E /* APIModels.swift in Sources */,
+				1D82FC171DD5918D8E5665F5 /* CloudSync.swift in Sources */,
 				0C03674DF37E6B2FBF8E1463 /* CommentThread.swift in Sources */,
 				6103F19022CC35704CF13DAA /* Comments.swift in Sources */,
 				1879C1D1E7B92A4D93A46285 /* CommentsScreen.swift in Sources */,
@@ -453,6 +459,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Hjkl.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
@@ -626,6 +633,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Hjkl.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"ENABLE_APP_SANDBOX[sdk=macosx*]" = YES;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;

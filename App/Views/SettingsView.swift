@@ -5,6 +5,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.skipSeenStories) private var skipSeenStories = true
     @AppStorage(Preferences.showsSummaries) private var showsSummaries = true
     @AppStorage(Preferences.commentsLayout) private var commentsLayout: CommentsLayout = .pages
+    @AppStorage(Preferences.syncsWithICloud) private var syncsWithICloud = true
     @State private var confirmsForget = false
     @Environment(\.dismiss) private var dismiss
 
@@ -23,6 +24,19 @@ struct SettingsView: View {
                     Text("Feeds")
                 } footer: {
                     Text("When this is on, Top, New, Ask, Show and Jobs leave out stories you have already seen. It applies the next time a feed loads. At the end of a feed you can still show them.")
+                }
+
+                Section {
+                    Toggle("Sync with iCloud", isOn: $syncsWithICloud)
+                        .onChange(of: syncsWithICloud) { _, isOn in
+                            if isOn {
+                                services.sync.syncNow()
+                            }
+                        }
+                } header: {
+                    Text("iCloud")
+                } footer: {
+                    Text("Seen and saved stories stay the same on your iPhone, iPad and Mac. They are kept in your own iCloud account; hjkl has no server.")
                 }
 
                 Section {
@@ -75,7 +89,7 @@ struct SettingsView: View {
                     services.seen.forgetAll()
                 }
             } message: {
-                Text("Feeds will show these stories again the next time they load.")
+                Text("Feeds will show these stories again the next time they load, also on your other devices when iCloud sync is on.")
             }
         }
         #if os(macOS)

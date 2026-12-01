@@ -11,6 +11,7 @@ final class Services {
     let summarizer = Summarizer()
     let seen = SeenStore()
     let saved = SavedStore()
+    private(set) lazy var sync = CloudSync(seen: seen, saved: saved)
     private let extractor = ReaderExtractor()
 
     private let documents = TaskCache<URL, ReaderDocument?>()
@@ -76,6 +77,8 @@ final class SeenStore {
     private let key = "seenStories"
     @ObservationIgnored private let defaults: UserDefaults
     private(set) var list: SeenList
+    /// Called after the reader changed the list on this device (not after a merge).
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -88,10 +91,23 @@ final class SeenStore {
         }
         list.insert(id)
         save()
+        onChange?()
     }
 
+    /// Also on the other devices: the empty list wins merges against everything seen before.
     func forgetAll() {
-        list = SeenList()
+        list = .forgotten(at: .now)
+        save()
+        onChange?()
+    }
+
+    /// Takes in the copy of another device.
+    func merge(_ remote: SeenList) {
+        let merged = list.merged(with: remote)
+        guard merged != list else {
+            return
+        }
+        list = merged
         save()
     }
 
@@ -109,6 +125,8 @@ final class SavedStore {
     private(set) var list: SavedList
     /// Goes up with every change, so the Saved feed knows when to reload.
     private(set) var version = 0
+    /// Called after the reader changed the list on this device (not after a merge).
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
     @ObservationIgnored private let fileURL: URL
 
     init(fileURL: URL = SavedStore.defaultFileURL) {
@@ -129,7 +147,18 @@ final class SavedStore {
     func toggle(_ story: Story) -> Bool {
         let isSaved = list.toggle(story)
         changed()
+        onChange?()
         return isSaved
+    }
+
+    /// Takes in the copy of another device.
+    func merge(_ remote: SavedList) {
+        let merged = list.merged(with: remote)
+        guard merged != list else {
+            return
+        }
+        list = merged
+        changed()
     }
 
     /// Stores fresh points and comment counts without counting as a change of the list.

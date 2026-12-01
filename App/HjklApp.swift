@@ -9,6 +9,7 @@ struct HjklApp: App {
         Fixtures.installIfRequested()
         #endif
         Preferences.register()
+        Services.shared.sync.start()
     }
 
     var body: some Scene {

@@ -53,7 +53,7 @@ and hard to read on a phone. hjkl shows HN like a modern feed app.
 - **Skip seen stories:** on by default, with a setting to turn it off and a button to forget
   the seen list.
 - **Saved stories:** a bookmark in the action bar (`s` on a keyboard) and a Saved feed (under
-  More on iPhone). Stored on the device only.
+  More on iPhone). Stored on the device only (iCloud sync came in the third round).
 - **Sharing:** a share menu with the article, the HN discussion and the TL;DR as text, plus
   "Copy link". Comments can be shared too.
 - **Comments page like the feed:** full screen, up/down for top-level threads, left/right for
@@ -61,6 +61,22 @@ and hard to read on a phone. hjkl shows HN like a modern feed app.
   comment. Long comments are split into pages like articles. The classic list stays as a second
   layout (`t` or the toolbar button; default set in Settings).
 - **TestFlight** after these features.
+
+## Third round (1 December 2026, user feedback after using the app)
+
+- **"Did I miss something?"** The user felt FOMO: a feed loaded hours ago kept serving that old
+  ranking, so it seemed safer to reload before reading on. Now the ranking stays current without
+  badges or a refresh on its own (`FeedFreshness`):
+  - "Load more" fetches the ranking again and brings the stories that are new to the list.
+  - Back in the app (or the tab) after half an hour or more, the story on screen and the ones
+    before it stay; the stories after it follow the ranking of now.
+  - The "all caught up" page says "3 new stories in the first 30 of Top" or "Nothing new in the
+    first 30 of Top", with the time it checked. The answer sits where the reader already decides
+    whether to go on, not in a badge.
+- **iCloud sync** of seen and saved stories, so the iPhone, the iPad and the Mac skip the same
+  stories. iCloud key-value storage in the reader's own account (`CloudSync`); hjkl has no
+  server. Merges are unions; "forget seen stories" and unsaving win over older copies. A setting
+  turns it off.
 
 ## The swipe-through of one story
 
@@ -106,7 +122,6 @@ the website, `?` the list of shortcuts. See the README for the table.
 - Check the Mac app by hand; set up an Xcode Cloud workflow and TestFlight when the app is ready.
 - Icon Composer `.icon` file for real Liquid Glass icon layers.
 - A reading history.
-- iCloud sync for saved stories.
 - Daily edition: "today's 30", like a newspaper you can finish.
 - Search (Algolia) as a fifth tab with the search role.
 - A setting to turn off "skip seen stories".
