@@ -7,8 +7,9 @@
 # Extra arguments go to `xcodegen generate`. The generated project, Info.plists, entitlements
 # and shared schemes are committed; the spec stays the source of truth. A matching local
 # `xcodegen` is used when present, otherwise the release build is downloaded once and cached.
-# Xcode rewrites shared scheme files in its own format whenever it has the project open, so
-# the check ignores scheme-file changes; every spec change also changes project.pbxproj.
+# Xcode rewrites shared scheme files in its own format when it saves them. The check counts that
+# as drift too, because scheme settings (such as the archive configuration) never reach
+# project.pbxproj: run this script again before committing.
 set -euo pipefail
 
 XCODEGEN_VERSION="2.46.0"
@@ -49,13 +50,27 @@ resolve_xcodegen() {
 }
 
 xcodegen_bin="$(resolve_xcodegen)"
-generated_state() { git status --porcelain --untracked-files=all | grep -v "xcshareddata/xcschemes/" | sort || true; }
-before="$(generated_state)"
+# The content of every tracked and untracked file that git doesn't ignore, so the check also sees
+# a change to a file that was already modified before generation.
+# Paths that are gone from disk are left out, so any other error is a real one and stops the script:
+# without the hashes, the check would compare nothing with nothing and pass.
+generated_state() {
+  git ls-files -z --cached --others --exclude-standard \
+    | while IFS= read -r -d '' file; do
+        if [[ -f "$file" ]]; then print -rn -- "$file"$'\0'; fi
+      done \
+    | xargs -0 shasum -a 256 -- | sort
+}
+if (( check )); then
+  before="$(generated_state)"
+fi
 "$xcodegen_bin" generate --spec "$SPEC" "${args[@]}"
 
 if (( check )); then
   after="$(generated_state)"
-  changed="$(comm -13 <(print -r -- "$before") <(print -r -- "$after"))"
+  # Paths whose content differs, appeared or disappeared ("<hash>  <path>", indented by comm).
+  changed="$(comm -3 <(print -r -- "$before") <(print -r -- "$after") \
+    | sed -E 's/^[[:space:]]*[0-9a-f]+  //' | sort -u)"
   if [[ -n "$changed" ]]; then
     echo "Generated project is out of date with $SPEC. Run $0 and commit the result:" >&2
     print -r -- "$changed" >&2

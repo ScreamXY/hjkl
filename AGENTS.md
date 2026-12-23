@@ -9,8 +9,9 @@ the product.
   concurrency. No third-party Swift dependencies.
 - Generated Xcode project: edit `project.yml`, regenerate with `scripts/xcodegen.sh` (pinned
   XcodeGen 2.46.0), and commit the project plus the generated Info.plists, entitlements and shared
-  schemes. CI runs `scripts/xcodegen.sh --check` and fails when they drift. Shared rule for all
-  ScreamXY apps since 14 October 2026.
+  schemes. Regenerate also after adding, removing or renaming a source file. CI runs
+  `scripts/xcodegen.sh --check` and fails when they drift. Shared rule for all ScreamXY apps since
+  14 October 2026.
 - `Sources/HjklCore` is platform-free (Foundation only) and tested with `swift test`. The app target
   compiles these files directly, so app files never `import HjklCore`. Put new logic that does not
   need SwiftUI, WebKit or Foundation Models into the core, with tests.
