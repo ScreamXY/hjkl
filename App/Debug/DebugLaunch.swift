@@ -3,7 +3,8 @@ import Foundation
 
 /// Launch arguments for screenshots and manual checks in Debug builds, e.g.
 /// `xcrun simctl launch <device> ch.screamxy.hjkl -hjkl.feed ask -hjkl.story 2 -hjkl.page 3 -hjkl.comments YES`
-/// Comments: `-hjkl.thread 1 -hjkl.threadPage 2`. Settings: `-hjkl.settings YES`. A slow
+/// Comments: `-hjkl.thread 1 -hjkl.threadPage 2`. Without a story or thread, a page is one of the
+/// first. Settings: `-hjkl.settings YES`. A slow
 /// article: `-hjkl.readerDelay 5`. Any preference
 /// can be set the same way, e.g. `-commentsLayout list` or `-skipSeenStories NO`.
 /// Release builds ignore them.
@@ -19,8 +20,9 @@ enum DebugLaunch {
         defaults.string(forKey: "hjkl.feed").flatMap(Feed.init(rawValue:))
     }
 
+    /// The first story when only a page is given.
     static var storyIndex: Int? {
-        number("hjkl.story").map { Int($0) }
+        number("hjkl.story").map { Int($0) } ?? pageIndex.map { _ in 0 }
     }
 
     static var pageIndex: Int? {
@@ -45,8 +47,9 @@ enum DebugLaunch {
         number("hjkl.readerDelay")
     }
 
+    /// The first thread when only a page is given.
     static var threadIndex: Int? {
-        number("hjkl.thread").map { Int($0) }
+        number("hjkl.thread").map { Int($0) } ?? threadPage.map { _ in 0 }
     }
 
     static var threadPage: Int? {
