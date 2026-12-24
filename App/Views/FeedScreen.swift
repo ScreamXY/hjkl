@@ -68,6 +68,9 @@ struct FeedScreen: View {
         #endif
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
+        #else
+        // Without a title of its own, the window kept the title of a closed sheet ("7 comments").
+        .navigationTitle(model.feed.title)
         #endif
     }
 
