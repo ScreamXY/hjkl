@@ -231,16 +231,16 @@ struct SummaryPage: View {
     private func sections(maxBullets: Int, font: Font) -> some View {
         VStack(alignment: .leading, spacing: 22) {
             if content.story.url != nil || content.story.textHTML != nil {
-                section("The article", state: content.articleSummary, waitingFor: content.isReaderPending, maxBullets: maxBullets, font: font)
+                section("The article", state: content.articleSummary, waitingFor: content.isReaderPending, hasInput: content.document != nil, maxBullets: maxBullets, font: font)
             }
             if (content.story.commentCount ?? 0) > 0 {
-                section("What HN says", state: content.discussionSummary, waitingFor: content.comments == nil && !content.commentsFailed, maxBullets: maxBullets, font: font)
+                section("What HN says", state: content.discussionSummary, waitingFor: content.comments == nil && !content.commentsFailed, hasInput: content.comments?.isEmpty == false, maxBullets: maxBullets, font: font)
             }
         }
     }
 
     @ViewBuilder
-    private func section(_ title: String, state: StoryContent.SummaryState, waitingFor: Bool, maxBullets: Int, font: Font) -> some View {
+    private func section(_ title: String, state: StoryContent.SummaryState, waitingFor: Bool, hasInput: Bool, maxBullets: Int, font: Font) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title.uppercased())
                 .font(.caption.weight(.heavy))
@@ -262,7 +262,7 @@ struct SummaryPage: View {
             case .failed:
                 Text("Could not summarize this one.")
                     .foregroundStyle(.secondary)
-            case .idle where !waitingFor:
+            case .idle where !waitingFor && (content.hasSummarized || !hasInput):
                 Text("Nothing to summarize.")
                     .foregroundStyle(.secondary)
             case .idle, .working:

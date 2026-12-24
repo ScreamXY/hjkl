@@ -31,6 +31,9 @@ final class StoryContent {
     private(set) var commentsFailed = false
     private(set) var articleSummary: SummaryState = .idle
     private(set) var discussionSummary: SummaryState = .idle
+    /// The last `activate()` is done with the summaries. Before that, an idle summary still waits
+    /// for its turn: they are made one after the other.
+    private(set) var hasSummarized = false
 
     @ObservationIgnored private var previewRequested = false
     /// The loads in flight. A second caller waits for the same load instead of returning early.
@@ -157,11 +160,14 @@ final class StoryContent {
 
     /// Full work for the story on screen: article, comments, then the summaries.
     func activate() async {
+        hasSummarized = false // a retry can bring an article that was not there the first time
         async let preview: Void = prefetchPreview()
         async let article: Void = loadReader()
         async let thread: Void = loadComments()
         _ = await (preview, article, thread)
         await summarize()
+        // Also when summaries are off: turned on later, the page must not wait for a run that ended.
+        hasSummarized = true
     }
 
     private func summarize() async {
