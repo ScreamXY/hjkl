@@ -125,6 +125,16 @@ struct ShortcutsSheet: View {
                 }
             }
         }
+        // "Done" has Return, and a button takes only one shortcut.
+        .background {
+            Button("Close") {
+                dismiss()
+            }
+            .keyboardShortcut(.cancelAction)
+            .focusable(false)
+            .opacity(0)
+            .accessibilityHidden(true)
+        }
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)
         #endif
