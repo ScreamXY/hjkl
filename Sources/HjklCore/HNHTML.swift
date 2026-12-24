@@ -42,6 +42,63 @@ public enum HNHTML {
         return result
     }
 
+    /// Every run of whitespace as one space. Scans by hand, like `attribute(_:in:)`: they run for
+    /// every text and link of every comment, and regexes took most of the parsing time.
+    static func collapsingWhitespace(_ text: String) -> String {
+        var result = ""
+        result.reserveCapacity(text.utf8.count)
+        var isInWhitespace = false
+        for character in text {
+            if !character.isWhitespace {
+                result.append(character)
+                isInWhitespace = false
+            } else if !isInWhitespace {
+                result.append(" ")
+                isInWhitespace = true
+            }
+        }
+        return result
+    }
+
+    /// The value of an attribute (`name` in lowercase) in the text of a tag.
+    static func attribute(_ name: String, in tag: String) -> String? {
+        var rest = tag[...]
+        while let start = rest.firstIndex(where: isAttributeNameCharacter) {
+            rest = rest[start...]
+            let key = rest.prefix(while: isAttributeNameCharacter)
+            rest = rest[key.endIndex...]
+            let afterKey = rest.drop(while: \.isWhitespace)
+            guard afterKey.first == "=" else {
+                continue
+            }
+            var value = afterKey.dropFirst().drop(while: \.isWhitespace)
+            let end: Substring.Index
+            if let quote = value.first, quote == "\"" || quote == "'" {
+                value = value.dropFirst()
+                guard let close = value.firstIndex(of: quote) else {
+                    continue
+                }
+                value = value[..<close]
+                end = tag.index(after: close)
+            } else {
+                value = value.prefix { !$0.isWhitespace && !"\"'>".contains($0) }
+                guard !value.isEmpty else {
+                    continue
+                }
+                end = value.endIndex
+            }
+            if key.lowercased() == name {
+                return String(value)
+            }
+            rest = tag[end...]
+        }
+        return nil
+    }
+
+    private static func isAttributeNameCharacter(_ character: Character) -> Bool {
+        character.isASCII && (character.isLetter || character.isNumber || "_:-".contains(character))
+    }
+
     private static let namedEntities: [String: String] = [
         "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": "\u{00A0}",
         "hellip": "…", "mdash": "—", "ndash": "–", "rsquo": "’", "lsquo": "‘", "rdquo": "”", "ldquo": "“",
@@ -100,7 +157,7 @@ public enum HNHTML {
             case "b", "strong":
                 bold = !isClosing
             case "a":
-                link = isClosing ? nil : Self.attribute("href", in: body).map(HNHTML.decodeEntities)
+                link = isClosing ? nil : HNHTML.attribute("href", in: body).map(HNHTML.decodeEntities)
             case "pre":
                 if isClosing {
                     flushPre()
@@ -130,7 +187,7 @@ public enum HNHTML {
                 preText += text
                 return
             }
-            let collapsed = text.replacing(/\s+/, with: " ")
+            let collapsed = HNHTML.collapsingWhitespace(text)
             runs.append(TextRun(text: collapsed, bold: bold, italic: italic, code: inlineCode, link: link))
         }
 
@@ -173,14 +230,6 @@ public enum HNHTML {
                 let lastIndex = runs.count - 1
                 runs[lastIndex].text = String(runs[lastIndex].text.reversed().drop { $0.isWhitespace }.reversed())
             }
-        }
-
-        static func attribute(_ name: String, in tag: String) -> String? {
-            let pattern = /([A-Za-z_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/
-            for match in tag.matches(of: pattern) where match.output.1.lowercased() == name {
-                return String(match.output.2 ?? match.output.3 ?? match.output.4 ?? "")
-            }
-            return nil
         }
     }
 }

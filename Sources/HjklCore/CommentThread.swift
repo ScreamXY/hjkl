@@ -37,7 +37,7 @@ extension CommentTree {
     public static func threads(for comments: [Comment]) -> [CommentThread] {
         comments.map { root in
             var entries: [ThreadEntry] = []
-            func visit(_ comment: Comment, depth: Int, parent: Comment?) {
+            func visit(_ comment: Comment, depth: Int, parentAuthor: String?, parentExcerpt: String?) {
                 let blocks = HNHTML.blocks(from: comment.textHTML ?? "")
                 entries.append(ThreadEntry(
                     id: comment.id,
@@ -46,20 +46,24 @@ extension CommentTree {
                     blocks: blocks,
                     depth: depth,
                     replyCount: comment.descendantCount,
-                    parentAuthor: parent?.author,
-                    parentExcerpt: parent.map { excerpt(of: $0) }
+                    parentAuthor: parentAuthor,
+                    parentExcerpt: parentExcerpt
                 ))
+                guard !comment.replies.isEmpty else {
+                    return
+                }
+                let excerpt = excerpt(of: blocks)
                 for reply in comment.replies {
-                    visit(reply, depth: depth + 1, parent: comment)
+                    visit(reply, depth: depth + 1, parentAuthor: comment.author, parentExcerpt: excerpt)
                 }
             }
-            visit(root, depth: 0, parent: nil)
+            visit(root, depth: 0, parentAuthor: nil, parentExcerpt: nil)
             return CommentThread(entries: entries)
         }
     }
 
-    static func excerpt(of comment: Comment, limit: Int = 140) -> String {
-        let text = HNHTML.plainText(from: comment.textHTML ?? "").replacing(/\s+/, with: " ")
+    static func excerpt(of blocks: [ReaderBlock], limit: Int = 140) -> String {
+        let text = HNHTML.collapsingWhitespace(blocks.map(\.plainText).joined(separator: " "))
         guard text.count > limit else {
             return text
         }

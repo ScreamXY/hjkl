@@ -63,9 +63,11 @@ public struct ReaderPaginator {
             var pending = block
             while true {
                 let gap = current.isEmpty ? 0 : blockSpacing
-                if used + gap + measure(pending) <= pageHeight {
+                // Measuring text is the slow part of paging: once per try.
+                let height = measure(pending)
+                if used + gap + height <= pageHeight {
                     current.append(pending)
-                    used += gap + measure(pending)
+                    used += gap + height
                     break
                 }
                 let available = pageHeight - used - gap

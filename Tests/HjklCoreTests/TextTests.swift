@@ -29,6 +29,18 @@ import Testing
 
     @Test func collapsesWhitespace() {
         #expect(HNHTML.plainText(from: "a\n   b\t c") == "a b c")
+        #expect(HNHTML.collapsingWhitespace(" a\r\n\u{A0}b ") == " a b ")
+        #expect(HNHTML.collapsingWhitespace("").isEmpty)
+    }
+
+    @Test func readsAttributes() {
+        #expect(HNHTML.attribute("href", in: #"a rel="nofollow" HREF = 'x y'"#) == "x y")
+        #expect(HNHTML.attribute("href", in: "a href=x>") == "x")
+        #expect(HNHTML.attribute("href", in: #"a title="href=no" href="yes""#) == "yes")
+        #expect(HNHTML.attribute("href", in: #"a data-1="href=no" href="yes""#) == "yes")
+        #expect(HNHTML.attribute("href", in: #"a href="""#) == "")
+        #expect(HNHTML.attribute("href", in: #"a href="open"#) == nil)
+        #expect(HNHTML.attribute("href", in: "a data-href=x href") == nil)
     }
 
     @Test func attributedTextCarriesLinks() {

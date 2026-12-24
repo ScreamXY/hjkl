@@ -26,7 +26,7 @@ public enum SummaryPrompt {
         var lines: [String] = []
         for comment in comments where !comment.isRemoved {
             let text = HNHTML.plainText(from: comment.textHTML ?? "")
-            let line = "- " + clip(text.replacing(/\s+/, with: " "), to: 500)
+            let line = "- " + clip(HNHTML.collapsingWhitespace(text), to: 500)
             guard budget - line.count > 0 else {
                 break
             }

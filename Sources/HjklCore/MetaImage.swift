@@ -10,8 +10,8 @@ public enum MetaImage {
         var candidates: [String: String] = [:]
         for match in head.matches(of: /<meta\b[^>]*>/.ignoresCase()) {
             let tag = String(match.output)
-            let key = (attribute("property", in: tag) ?? attribute("name", in: tag))?.lowercased()
-            guard let key, preferredKeys.contains(key), let content = attribute("content", in: tag), candidates[key] == nil else {
+            let key = (HNHTML.attribute("property", in: tag) ?? HNHTML.attribute("name", in: tag))?.lowercased()
+            guard let key, preferredKeys.contains(key), let content = HNHTML.attribute("content", in: tag), candidates[key] == nil else {
                 continue
             }
             candidates[key] = content
@@ -23,7 +23,7 @@ public enum MetaImage {
         }
         for match in head.matches(of: /<link\b[^>]*>/.ignoresCase()) {
             let tag = String(match.output)
-            if attribute("rel", in: tag)?.lowercased() == "image_src", let href = attribute("href", in: tag) {
+            if HNHTML.attribute("rel", in: tag)?.lowercased() == "image_src", let href = HNHTML.attribute("href", in: tag) {
                 return resolve(href, baseURL: baseURL)
             }
         }
@@ -38,13 +38,5 @@ public enum MetaImage {
             return nil
         }
         return url
-    }
-
-    static func attribute(_ name: String, in tag: String) -> String? {
-        let pattern = /([A-Za-z_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/
-        for match in tag.matches(of: pattern) where match.output.1.lowercased() == name {
-            return String(match.output.2 ?? match.output.3 ?? match.output.4 ?? "")
-        }
-        return nil
     }
 }

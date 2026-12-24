@@ -30,7 +30,8 @@ final class CommentsModel {
         failed = false
         let loaded = try? await Services.shared.comments(for: story)
         failed = loaded == nil
-        threads = CommentTree.threads(for: loaded ?? [])
+        // Off the main thread: a story can have more than a thousand comments to parse.
+        threads = await Task.detached { CommentTree.threads(for: loaded ?? []) }.value
         threadIndex = Dictionary(threads.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         currentThreadID = threads.first?.id
         comments = loaded

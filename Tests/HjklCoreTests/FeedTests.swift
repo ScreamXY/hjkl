@@ -97,6 +97,17 @@ import Testing
         #expect(pages.count == 1)
     }
 
+    /// Measuring text is the slow part of paging, and it runs on the main thread.
+    @Test func measuresABlockThatFitsOnce() {
+        var calls = 0
+        let paginator = ReaderPaginator(pageHeight: 200, blockSpacing: 10) { block in
+            calls += 1
+            return Self.measure(block)
+        }
+        _ = paginator.pages(for: [paragraph(3), paragraph(3), paragraph(3)])
+        #expect(calls == 3)
+    }
+
     @Test func splitsLongParagraphsWithoutLosingText() throws {
         let paginator = ReaderPaginator(pageHeight: 100, blockSpacing: 10, measure: Self.measure)
         let long = paragraph(60)
