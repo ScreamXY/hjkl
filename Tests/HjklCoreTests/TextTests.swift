@@ -43,6 +43,10 @@ import Testing
         #expect(HNHTML.attribute("href", in: "a data-href=x href") == nil)
     }
 
+    @Test func countsWithTheRightForm() {
+        #expect([0, 1, 2].map { $0.counted("reply", "replies") } == ["0 replies", "1 reply", "2 replies"])
+    }
+
     @Test func attributedTextCarriesLinks() {
         let block = ReaderBlock(kind: .paragraph, runs: [TextRun(text: "go "), TextRun(text: "here", link: "https://x.org")])
         let text = block.attributedText

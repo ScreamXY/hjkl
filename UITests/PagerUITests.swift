@@ -142,6 +142,28 @@ final class PagerUITests: XCTestCase {
         expectLabel("new-story-check", startingWith: "Nothing new in the first 30 of Top", file: #filePath, line: #line)
     }
 
+    /// With the largest text the bars ran off the screen, and "Open website" was cut off.
+    func testBarsStayOnScreenWithTheLargestText() throws {
+        try launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL", readyWhen: .storyShown)
+        let screen = app.windows.firstMatch.frame
+        for name in ["Save", "Open website", "Settings", "Refresh"] {
+            let frame = app.buttons[name].firstMatch.frame
+            XCTAssertTrue(screen.contains(frame), "\(name) is cut off: \(frame) in \(screen)")
+        }
+    }
+
+    /// The header of a comment folds it and says so, also for VoiceOver.
+    func testCommentsListFoldsAComment() throws {
+        try launch("-hjkl.comments", "YES", "-commentsLayout", "list", readyWhen: .commentsListShown)
+        let reply = app.staticTexts["Same here. Today my hands still go to j and k in every app."]
+        XCTAssertTrue(reply.exists, "the reply is in the list")
+        let header = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "fixture_dave")).firstMatch
+        XCTAssertEqual(header.value as? String, "Level 1, expanded")
+        header.tap()
+        XCTAssertTrue(poll { !reply.exists }, "folding the comment hides its replies")
+        XCTAssertEqual(header.value as? String, "Level 1, collapsed")
+    }
+
     func testRotationKeepsPage() throws {
         try launch(readyWhen: .firstStoryHasArticle)
         app.swipeLeft()
@@ -171,6 +193,7 @@ final class PagerUITests: XCTestCase {
         case firstStoryHasArticle
         case storyShown
         case commentsShown
+        case commentsListShown
     }
 
     /// Starts the app offline on the Top feed.
@@ -184,12 +207,14 @@ final class PagerUITests: XCTestCase {
         switch ready {
         case .firstStoryHasArticle:
             wait("story 1 with its article") {
-                self.shownLabel("feed-position") == "1 / 3" && (self.pageCount(of: "page-indicator") ?? 0) >= 5
+                self.shownLabel("feed-position") == "1 of 3" && (self.pageCount(of: "page-indicator") ?? 0) >= 5
             }
         case .storyShown:
             wait("a story") { self.shownLabel("page-indicator") != nil }
         case .commentsShown:
             wait("the comments") { self.shownLabel("thread-position") != nil }
+        case .commentsListShown:
+            wait("the list of comments") { self.app.buttons["Next thread"].exists }
         }
     }
 
@@ -202,7 +227,7 @@ final class PagerUITests: XCTestCase {
     }
 
     private func expect(story number: Int, file: StaticString = #filePath, line: UInt = #line) {
-        expectLabel("feed-position", startingWith: "\(number) / 3", file: file, line: line)
+        expectLabel("feed-position", startingWith: "\(number) of 3", file: file, line: line)
     }
 
     private func expect(thread number: Int, file: StaticString = #filePath, line: UInt = #line) {

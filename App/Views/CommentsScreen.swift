@@ -157,9 +157,10 @@ struct CommentsScreen: View {
                 } else {
                     ProgressView()
                         .controlSize(.large)
+                        .accessibilityLabel("Loading")
                 }
             }
-            .navigationTitle("\(model.commentCount) comments")
+            .navigationTitle(model.commentCount.counted("comment", "comments"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -341,6 +342,7 @@ struct CommentPageView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
+                .barTypeSize()
                 .frame(height: CommentLayout.headerHeight, alignment: .bottomLeading)
             if entry.isRemoved {
                 Text("[deleted]")
@@ -355,6 +357,7 @@ struct CommentPageView: View {
             }
             Spacer(minLength: 0)
             footer
+                .barTypeSize()
         }
         .frame(width: layout.columnWidth, alignment: .leading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -434,7 +437,7 @@ struct CommentPageView: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
         } else if entry.depth == 0 && entry.replyCount > 0 {
-            Label(entry.replyCount == 1 ? "1 reply" : "\(entry.replyCount) replies", systemImage: "arrow.right")
+            Label(entry.replyCount.counted("reply", "replies"), systemImage: "arrow.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color.hnOrange)
         }
@@ -459,31 +462,30 @@ struct CommentsActionBar: View {
                 Label("\(threadIndex + 1) / \(threadCount)", systemImage: "text.bubble")
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .glassEffect(.regular, in: .capsule)
                     .accessibilityLabel("Thread \(threadIndex + 1) of \(threadCount)")
                     .accessibilityIdentifier("thread-position")
-                Spacer(minLength: 0)
                 PageDots(count: pageCount, index: pageIndex, identifier: "reply-indicator")
-                Spacer(minLength: 0)
                 ShareLink(item: commentURL) {
                     Image(systemName: "square.and.arrow.up")
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .barIconButton()
                 .accessibilityLabel("Share comment")
                 Button {
                     openWeb(commentURL)
                 } label: {
                     Image(systemName: "safari")
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .barIconButton()
                 .accessibilityLabel("Open on Hacker News")
             }
             .frame(maxWidth: 720)
         }
+        .barTypeSize()
     }
 }
 
@@ -506,12 +508,13 @@ struct CommentsList: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     header
                     ForEach(rows) { row in
-                        CommentRowView(row: row, isOP: row.comment.author == model.story.author && model.story.author != nil)
-                            .id(row.id)
-                            .contentShape(.rect)
-                            .onTapGesture {
-                                toggle(row.comment.id)
-                            }
+                        CommentRowView(
+                            row: row,
+                            isOP: row.comment.author == model.story.author && model.story.author != nil,
+                            toggle: { toggle(row.comment.id) }
+                        )
+                        .equatable()
+                        .id(row.id)
                     }
                 }
                 .scrollTargetLayout()
@@ -545,6 +548,7 @@ struct CommentsList: View {
             Text(model.story.title)
                 .font(.headline)
             Text(model.story.metaText)
+                .accessibilityLabel(model.story.spokenMetaText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if let html = model.story.textHTML, model.story.kind != .comment {
@@ -587,9 +591,16 @@ struct CommentsList: View {
     }
 }
 
-struct CommentRowView: View {
+struct CommentRowView: View, Equatable {
     let row: CommentRow
     let isOP: Bool
+    let toggle: () -> Void
+
+    /// Without `toggle`, which never compares equal: folding a comment must not parse the text of
+    /// all other rows again.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.row == rhs.row && lhs.isOP == rhs.isOP
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -619,9 +630,15 @@ struct CommentRowView: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 2)
                             .background(.quaternary, in: .capsule)
+                            .accessibilityLabel(row.comment.descendantCount.counted("reply", "replies"))
                     }
                 }
                 .font(.footnote)
+                // VoiceOver cannot see that a tap on the row folds it, or how deep it sits.
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityValue("Level \(row.depth + 1), \(row.isCollapsed ? "collapsed" : "expanded")")
+                .accessibilityAction(.default, toggle)
 
                 if !row.isCollapsed {
                     if row.comment.isRemoved {
@@ -647,5 +664,7 @@ struct CommentRowView: View {
                 Divider().padding(.leading, 16)
             }
         }
+        .contentShape(.rect)
+        .onTapGesture(perform: toggle)
     }
 }

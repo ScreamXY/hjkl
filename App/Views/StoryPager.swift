@@ -161,9 +161,12 @@ struct StoryActionBar: View {
                     } label: {
                         Label(story.kind == .comment ? "Thread" : "\(story.commentCount ?? 0)", systemImage: "bubble.left.and.bubble.right")
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                     .buttonStyle(.glass)
-                    .accessibilityLabel("Comments")
+                    .accessibilityShowsLargeContentViewer()
+                    .accessibilityLabel(story.kind == .comment ? "Thread" : (story.commentCount ?? 0).counted("comment", "comments"))
                 }
 
                 Button {
@@ -174,14 +177,11 @@ struct StoryActionBar: View {
                     Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .barIconButton()
                 .accessibilityLabel(isSaved ? "Remove from Saved" : "Save")
                 .sensoryFeedback(.success, trigger: savedFeedback)
 
-                Spacer(minLength: 0)
                 PageDots(count: pageCount, index: pageIndex)
-                Spacer(minLength: 0)
 
                 ShareMenu(story: story, summary: content.shareableSummary)
 
@@ -190,12 +190,12 @@ struct StoryActionBar: View {
                 } label: {
                     Image(systemName: "safari")
                 }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .barIconButton()
                 .accessibilityLabel("Open website")
             }
             .frame(maxWidth: 720)
         }
+        .barTypeSize()
         .environment(\.colorScheme, .dark)
     }
 }
@@ -232,8 +232,7 @@ struct ShareMenu: View {
             Image(systemName: "square.and.arrow.up")
         }
         .menuStyle(.button)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .barIconButton()
         .accessibilityLabel("Share")
     }
 
@@ -254,6 +253,8 @@ enum Clipboard {
     }
 }
 
+/// The page indicator in the middle of an action bar. It takes the free space of the bar, also
+/// when a single page needs no dots.
 struct PageDots: View {
     let count: Int
     let index: Int
@@ -261,10 +262,24 @@ struct PageDots: View {
     var identifier = "page-indicator"
 
     var body: some View {
-        Group {
-            if count <= 1 {
-                EmptyView()
-            } else if count <= 8 {
+        ZStack {
+            if count > 1 {
+                indicator
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .glassEffect(.regular, in: .capsule)
+                    .animation(.snappy, value: index)
+                    .accessibilityLabel("Page \(index + 1) of \(count)")
+                    .accessibilityIdentifier(identifier)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var indicator: some View {
+        if count <= 8 {
+            ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) {
                     ForEach(0..<count, id: \.self) { dot in
                         Circle()
@@ -272,17 +287,18 @@ struct PageDots: View {
                             .frame(width: 7, height: 7)
                     }
                 }
-            } else {
-                Text("\(index + 1) / \(count)")
-                    .font(.footnote.weight(.semibold))
-                    .monospacedDigit()
+                number
             }
+        } else {
+            number
         }
-        .padding(.horizontal, count > 1 ? 12 : 0)
-        .padding(.vertical, 8)
-        .glassEffect(count > 1 ? .regular : .identity, in: .capsule)
-        .animation(.snappy, value: index)
-        .accessibilityLabel("Page \(index + 1) of \(count)")
-        .accessibilityIdentifier(identifier)
+    }
+
+    private var number: some View {
+        Text("\(index + 1) / \(count)")
+            .font(.footnote.weight(.semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 }

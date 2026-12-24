@@ -411,12 +411,9 @@ final class FeedModel {
         currentID.flatMap { id in stories.firstIndex { $0.id == id } }
     }
 
-    /// "3 / 30" for the header.
-    var positionText: String? {
-        guard let index = currentIndex else {
-            return nil
-        }
-        return "\(index + 1) / \(stories.count)"
+    /// The story on screen for the header: 3 of 30.
+    var position: (number: Int, count: Int)? {
+        currentIndex.map { ($0 + 1, stories.count) }
     }
 
     func moveStory(by delta: Int) {

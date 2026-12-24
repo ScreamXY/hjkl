@@ -5,10 +5,12 @@ import SwiftUI
 struct CoverPage: View {
     let content: StoryContent
     let insets: EdgeInsets
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var story: Story { content.story }
 
     var body: some View {
+        let postText = postText
         GeometryReader { proxy in
             ZStack(alignment: .bottomLeading) {
                 background
@@ -29,8 +31,8 @@ struct CoverPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                     .padding(.bottom, proxy.size.height * 0.22)
                     .padding(.top, insets.top + 40)
-                } else {
-                    placeholderArt(size: proxy.size)
+                } else if postText == nil {
+                    monogram(size: proxy.size)
                 }
 
                 LinearGradient(colors: [.clear, .black.opacity(0.55), .black.opacity(0.9)], startPoint: .top, endPoint: .bottom)
@@ -38,10 +40,19 @@ struct CoverPage: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
 
-                caption
-                    .frame(maxWidth: 720, alignment: .leading)
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, insets.bottom + ReaderLayout.actionBarHeight + 8)
+                VStack(alignment: .leading, spacing: 12) {
+                    // The caption takes the space it needs, the start of the post the rest.
+                    excerpt(of: postText)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    caption
+                        .typeSizeThatFits()
+                        .frame(maxWidth: 720, alignment: .leading)
+                        .layoutPriority(1)
+                }
+                .padding(.leading, insets.leading + 22)
+                .padding(.trailing, insets.trailing + 22)
+                .padding(.top, insets.top + ReaderLayout.headerHeight)
+                .padding(.bottom, insets.bottom + ReaderLayout.actionBarHeight + 8)
             }
         }
         .ignoresSafeArea()
@@ -64,30 +75,42 @@ struct CoverPage: View {
         }
     }
 
-    /// No preview image: a large monogram of the site, or the start of the post's text.
+    /// The text of an Ask HN or other text post, or nil when it has none.
+    private var postText: String? {
+        guard story.url == nil, let html = story.textHTML else {
+            return nil
+        }
+        let text = HNHTML.plainText(from: html)
+        return text.isEmpty ? nil : text
+    }
+
+    /// The start of a text post, as many lines as fit above the caption, or nothing.
     @ViewBuilder
-    private func placeholderArt(size: CGSize) -> some View {
-        if story.url == nil, let html = story.textHTML {
-            Text(HNHTML.plainText(from: html))
-                .font(.system(.title3, design: .serif))
-                .foregroundStyle(.white.opacity(0.85))
-                .lineLimit(9)
-                .frame(maxWidth: min(size.width - 56, 640), alignment: .leading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                .padding(.bottom, size.height * 0.28)
-                .padding(.top, insets.top + 60)
+    private func excerpt(of postText: String?) -> some View {
+        if let postText {
+            ViewThatFits(in: .vertical) {
+                ForEach([9, 6, 4, 2], id: \.self) { lines in
+                    Text(postText)
+                        .font(.system(.title3, design: .serif))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .lineLimit(lines)
+                        .frame(maxWidth: 640, alignment: .leading)
+                }
+                Color.clear
+            }
         } else {
-            Text(monogram)
-                .font(.system(size: min(size.width, size.height) * 0.55, weight: .black, design: .rounded))
-                .foregroundStyle(.white.opacity(0.12))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.bottom, size.height * 0.2)
-                .accessibilityHidden(true)
+            Color.clear
         }
     }
 
-    private var monogram: String {
-        (story.domain ?? story.title).prefix(1).uppercased()
+    /// No preview image and no text: a large monogram of the site.
+    private func monogram(size: CGSize) -> some View {
+        Text((story.domain ?? story.title).prefix(1).uppercased())
+            .font(.system(size: min(size.width, size.height) * 0.55, weight: .black, design: .rounded))
+            .foregroundStyle(.white.opacity(0.12))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.bottom, size.height * 0.2)
+            .accessibilityHidden(true)
     }
 
     private var caption: some View {
@@ -102,13 +125,15 @@ struct CoverPage: View {
             }
             Text(story.displayTitle)
                 .font(.title.weight(.bold))
-                .lineLimit(6)
+                // Large text gets smaller until the whole title fits (`typeSizeThatFits`).
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 6)
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
             Text(story.metaText)
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.75))
-                .lineLimit(2)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                .accessibilityLabel(story.spokenMetaText)
         }
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.4), radius: 8)
@@ -138,7 +163,9 @@ struct CommentCardPage: View {
                 commentText(font: .system(.title3, design: .serif))
                 commentText(font: .system(.body, design: .serif))
                 commentText(font: .system(.callout, design: .serif))
-                    .lineLimit(8)
+                // Too long for a page: one text, cut off where the page ends.
+                Text(HNHTML.plainText(from: story.textHTML ?? ""))
+                    .font(.system(.callout, design: .serif))
             }
 
             Text([story.author, story.date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))].compactMap { $0 }.joined(separator: " · "))

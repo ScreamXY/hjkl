@@ -57,6 +57,7 @@
 		DB25570862E305792A9751BE /* FeedFreshness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EBE4FDB1FBA65415C450424 /* FeedFreshness.swift */; };
 		EEC2F58E41E8FAF3280EB851 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD8FF93ADC0ADA6388CE605 /* Theme.swift */; };
 		EFEA40169F167ED46A03CED5 /* StoryPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 846501AF0155CBAFD6EB7E84 /* StoryPager.swift */; };
+		F65876A304EC81386A32A034 /* Counted.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7F804AF3669D2A2BE43E8C /* Counted.swift */; };
 		F9D32AAB4ADA2CA9181E782E /* Story.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B9F90A681EC95D76D41F9EC /* Story.swift */; };
 /* End PBXBuildFile section */
 
@@ -104,6 +105,7 @@
 		7A36EACE18342EAEC8188EF4 /* FeedQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedQueue.swift; sourceTree = "<group>"; };
 		7ACA1F6F5E31F379B8E07604 /* HNHTML.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HNHTML.swift; sourceTree = "<group>"; };
 		7B9F90A681EC95D76D41F9EC /* Story.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Story.swift; sourceTree = "<group>"; };
+		7D7F804AF3669D2A2BE43E8C /* Counted.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Counted.swift; sourceTree = "<group>"; };
 		7FCFD4299FB88A5C188EC5EB /* SavedList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedList.swift; sourceTree = "<group>"; };
 		846501AF0155CBAFD6EB7E84 /* StoryPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryPager.swift; sourceTree = "<group>"; };
 		86F5A378AB2129485ADCF7AF /* HjklUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HjklUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -152,6 +154,7 @@
 				32362950837AA1B10BB8EC1C /* APIModels.swift */,
 				27C5378732B861F5B1B8ACEA /* Comments.swift */,
 				F24B025842B2FBD768737105 /* CommentThread.swift */,
+				7D7F804AF3669D2A2BE43E8C /* Counted.swift */,
 				53DADA5B6B2117583AE4C1F5 /* Feed.swift */,
 				9EBE4FDB1FBA65415C450424 /* FeedFreshness.swift */,
 				7A36EACE18342EAEC8188EF4 /* FeedQueue.swift */,
@@ -412,6 +415,7 @@
 				0C03674DF37E6B2FBF8E1463 /* CommentThread.swift in Sources */,
 				6103F19022CC35704CF13DAA /* Comments.swift in Sources */,
 				1879C1D1E7B92A4D93A46285 /* CommentsScreen.swift in Sources */,
+				F65876A304EC81386A32A034 /* Counted.swift in Sources */,
 				0C7A538CFDA71925AD454488 /* CoverPage.swift in Sources */,
 				D4CE2286CD52D58C22374E8F /* DebugLaunch.swift in Sources */,
 				A9F6E4261BEEFC3A1A49B407 /* Feed.swift in Sources */,

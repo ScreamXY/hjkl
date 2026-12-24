@@ -37,6 +37,38 @@ enum Theme {
     static let depthColors: [Color] = [.hnOrange, .blue, .green, .purple, .pink, .teal, .yellow]
 }
 
+extension View {
+    /// For the header and the action bars, and for the small lines in the fixed space around a
+    /// page: like the system's own bars, their text stops growing at the largest standard size.
+    /// With the accessibility sizes the bars ran off the screen and covered the page.
+    func barTypeSize() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// A round glass button in a bar. With the accessibility text sizes, holding it shows it large
+    /// (the system does the same for its bars).
+    func barIconButton() -> some View {
+        buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .accessibilityShowsLargeContentViewer()
+    }
+
+    /// Pages never scroll. When this view is too tall for its page at the reader's text size, it
+    /// uses the largest smaller size that fits (at least `xxxLarge`).
+    func typeSizeThatFits() -> some View {
+        ViewThatFits(in: .vertical) { typeSizeSteps() }
+    }
+
+    /// The steps of `typeSizeThatFits`, for a `ViewThatFits` that has other choices too.
+    @ViewBuilder
+    func typeSizeSteps() -> some View {
+        self
+        dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        barTypeSize()
+    }
+}
+
 /// Fonts and metrics of reader pages. The paginator measures with exactly these fonts, so a
 /// page holds what fits on screen.
 enum ReaderStyle {
@@ -122,16 +154,21 @@ enum ReaderStyle {
 
 extension Story {
     /// "nextcloud.com · ▲ 198 · 81 comments · e12e · 3h"
-    var metaText: String {
+    var metaText: String { metaText(points: { "▲ \($0)" }) }
+
+    /// `metaText` for VoiceOver, which reads "▲" as "black up-pointing triangle".
+    var spokenMetaText: String { metaText(points: { $0.counted("point", "points") }) }
+
+    private func metaText(points format: (Int) -> String) -> String {
         var parts: [String] = []
         if let domain {
             parts.append(domain)
         }
         if let points {
-            parts.append("▲ \(points)")
+            parts.append(format(points))
         }
         if let commentCount, commentCount > 0 {
-            parts.append(commentCount == 1 ? "1 comment" : "\(commentCount) comments")
+            parts.append(commentCount.counted("comment", "comments"))
         }
         if let author {
             parts.append(author)

@@ -32,6 +32,7 @@ struct FeedScreen: View {
                     ProgressView()
                         .controlSize(.large)
                         .tint(.white)
+                        .accessibilityLabel("Loading")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     pager(insets: proxy.safeAreaInsets)
@@ -83,7 +84,7 @@ struct FeedScreen: View {
             if let story = model.stories.first(where: { $0.id == id }) {
                 StoryPager(model: model, content: model.content(for: story), insets: insets, actions: actions)
             } else {
-                CaughtUpPage(model: model)
+                CaughtUpPage(model: model, insets: insets)
             }
         }
         .scrollEdgeEffectHidden(true, for: .all)
@@ -175,26 +176,44 @@ struct FeedHeader: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        // The Past feed also has the day here. On an iPhone the title does not fit next to it,
+        // and with large text the weekday does not either.
+        ViewThatFits(in: .horizontal) {
+            bar(showsTitle: true)
+            bar(showsTitle: false)
+            bar(showsTitle: false, showsWeekday: false)
+        }
+        .barTypeSize()
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func bar(showsTitle: Bool, showsWeekday: Bool = true) -> some View {
         GlassEffectContainer(spacing: 12) {
             HStack(spacing: 10) {
                 HStack(spacing: 6) {
                     Image(systemName: model.feed.systemImage)
-                    Text(model.feed.title)
-                        .fontWeight(.semibold)
-                    if let position = model.positionText {
-                        Text(position)
+                        .accessibilityLabel(model.feed.title)
+                        .accessibilityHidden(showsTitle)
+                    if showsTitle {
+                        Text(model.feed.title)
+                            .fontWeight(.semibold)
+                    }
+                    if let position = model.position {
+                        Text("\(position.number) / \(position.count)")
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
+                            .accessibilityLabel("\(position.number) of \(position.count)")
                             .accessibilityIdentifier("feed-position")
                     }
                 }
+                .lineLimit(1)
                 .font(.subheadline)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .glassEffect(.regular, in: .capsule)
 
                 if model.feed == .past {
-                    dayPicker
+                    dayPicker(showsWeekday: showsWeekday)
                 }
 
                 Spacer(minLength: 0)
@@ -206,45 +225,51 @@ struct FeedHeader: View {
                         showsShortcuts = true
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                    .barIconButton()
                 }
                 #if os(iOS)
                 Button("Settings", systemImage: "gearshape") {
                     showsSettings = true
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .barIconButton()
                 #endif
                 Button("Refresh", systemImage: "arrow.clockwise") {
                     Task { await model.reload() }
                 }
                 .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+                .barIconButton()
             }
         }
-        .environment(\.colorScheme, .dark)
     }
 
-    private var dayPicker: some View {
-        HStack(spacing: 4) {
-            Button("Previous day", systemImage: "chevron.left") {
-                Task { await model.changeDay(by: -1) }
-            }
-            Text(model.day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+    private func dayPicker(showsWeekday: Bool) -> some View {
+        let day = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        return HStack(spacing: 0) {
+            dayButton("Previous day", systemImage: "chevron.left", days: -1)
+            Text(model.day.formatted(showsWeekday ? day.weekday(.abbreviated) : day))
                 .font(.subheadline.weight(.semibold))
-                .frame(minWidth: 90)
-            Button("Next day", systemImage: "chevron.right") {
-                Task { await model.changeDay(by: 1) }
-            }
-            .disabled(Calendar.current.isDateInToday(model.day))
+                .lineLimit(1)
+                .frame(minWidth: showsWeekday ? 90 : nil)
+                .padding(.vertical, 9)
+            dayButton("Next day", systemImage: "chevron.right", days: 1)
+                .disabled(Calendar.current.isDateInToday(model.day))
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .fixedSize()
         .glassEffect(.regular.interactive(), in: .capsule)
+    }
+
+    /// The whole end of the capsule takes the tap, not only the thin arrow.
+    private func dayButton(_ title: String, systemImage: String, days: Int) -> some View {
+        Button {
+            Task { await model.changeDay(by: days) }
+        } label: {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+                .frame(width: 32)
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 }

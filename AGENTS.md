@@ -23,7 +23,9 @@ the product.
   `34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174`). Keep its license file next to
   it. `Extractor.js` must return JSON that matches `ReaderDocument`.
 - Reader pages never scroll. The paginator measures with `ReaderStyle` fonts, and the views draw
-  with the same fonts. Change both together.
+  with the same fonts. Change both together. Check changed pages with the largest text size and on an
+  iPhone in landscape: the header and the action bars use `barTypeSize()`, the other pages shrink
+  their text until it fits (`typeSizeThatFits()`, both in `App/Views/Theme.swift`).
 - TL;DR uses only the on-device Foundation Models. Never send article text or comments to a cloud
   model. Hide the page when the model is not available.
 - Calm design is a product rule: finite batches of 30, the "all caught up" page, no autoplay, no

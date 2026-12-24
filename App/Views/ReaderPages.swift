@@ -24,6 +24,7 @@ struct ReaderTextPage: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .barTypeSize()
                         .frame(width: layout.columnWidth, alignment: .leading)
                         .padding(.top, layout.topPadding - 26)
                 }
@@ -31,6 +32,7 @@ struct ReaderTextPage: View {
             .overlay(alignment: .bottom) {
                 Text(footer)
                     .font(.caption2.monospacedDigit())
+                    .barTypeSize()
                     .foregroundStyle(.tertiary)
                     .padding(.bottom, layout.bottomPadding + 4)
             }
@@ -136,13 +138,27 @@ struct ReaderStatusPage: View {
     let actions: StoryActions
 
     var body: some View {
+        status
+            .typeSizeThatFits()
+            .padding(.horizontal, 32)
+            .padding(.top, insets.top + ReaderLayout.headerHeight)
+            .padding(.bottom, insets.bottom + ReaderLayout.actionBarHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(white: 0.07))
+            .ignoresSafeArea()
+            .environment(\.colorScheme, .dark)
+    }
+
+    private var status: some View {
         VStack(spacing: 16) {
             switch content.reader {
             case .idle, .loading:
                 ProgressView()
                     .controlSize(.large)
+                    .accessibilityHidden(true)
                 Text("Opening the article…")
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             case .failed:
                 message(
                     icon: "wifi.exclamationmark",
@@ -165,11 +181,6 @@ struct ReaderStatusPage: View {
                     .buttonStyle(.glassProminent)
             }
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(white: 0.07))
-        .ignoresSafeArea()
-        .environment(\.colorScheme, .dark)
     }
 
     @ViewBuilder
@@ -177,8 +188,10 @@ struct ReaderStatusPage: View {
         Image(systemName: icon)
             .font(.system(size: 44))
             .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
         Text(title)
             .font(.headline)
+            .multilineTextAlignment(.center)
         Text(detail)
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -212,11 +225,14 @@ struct SummaryPage: View {
                 sections(maxBullets: 3, font: .callout)
                 sections(maxBullets: 3, font: .footnote)
                 sections(maxBullets: 2, font: .footnote)
+                sections(maxBullets: 2, font: .footnote)
+                    .barTypeSize()
             }
-            Spacer(minLength: 0)
+            .frame(maxHeight: .infinity, alignment: .top)
             Text("Made on this device with Apple Intelligence. It can be wrong.")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
+                .barTypeSize()
         }
         .frame(maxWidth: ReaderStyle.maxColumnWidth, alignment: .leading)
         .padding(.horizontal, 24)
@@ -281,48 +297,32 @@ struct DiscussionPage: View {
     let content: StoryContent
     let insets: EdgeInsets
     let actions: StoryActions
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    private var buttonTitle: String {
+        let count = content.story.commentCount ?? 0
+        return count == 1 ? "Read the comment" : "Read all \(count) comments"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label("Top comments", systemImage: "bubble.left.and.bubble.right")
                 .font(.title2.weight(.bold))
-            if let comments = content.comments {
-                ForEach(comments.filter { !$0.isRemoved }.prefix(3)) { comment in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
-                            Text(comment.author ?? "")
-                                .fontWeight(.semibold)
-                                .foregroundStyle(comment.author == content.story.author ? Color.hnOrange : .primary)
-                            if comment.descendantCount > 0 {
-                                Text("· \(comment.descendantCount) replies")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .font(.footnote)
-                        Text(HNHTML.plainText(from: comment.textHTML ?? ""))
-                            .font(.system(.callout, design: .serif))
-                            .lineLimit(5)
-                    }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white.opacity(0.06), in: .rect(cornerRadius: 16))
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            topComments
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // An iPhone in landscape has no room for it. The action bar has the same button.
+            if verticalSizeClass != .compact {
+                Button {
+                    actions.openComments(content.story)
+                } label: {
+                    Label(buttonTitle, systemImage: "text.bubble")
+                        .frame(maxWidth: .infinity)
                 }
-            } else if content.commentsFailed {
-                Text("Could not load the comments.")
-                    .foregroundStyle(.secondary)
-            } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .barTypeSize()
             }
-            Spacer(minLength: 0)
-            Button {
-                actions.openComments(content.story)
-            } label: {
-                Label("Read all \(content.story.commentCount ?? 0) comments", systemImage: "text.bubble")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
         }
         .frame(maxWidth: ReaderStyle.maxColumnWidth)
         .padding(.horizontal, 20)
@@ -333,19 +333,111 @@ struct DiscussionPage: View {
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
     }
+
+    @ViewBuilder
+    private var topComments: some View {
+        if let comments = content.comments {
+            let top = comments.filter { !$0.isRemoved }.prefix(3).map(TopComment.init)[...]
+            // Fewer lines, then fewer comments, until they fit the page.
+            ViewThatFits(in: .vertical) {
+                cards(top, lines: 5)
+                cards(top, lines: 4)
+                cards(top, lines: 3)
+                cards(top.prefix(2), lines: 4)
+                cards(top.prefix(2), lines: 3)
+                cards(top.prefix(1), lines: 5)
+                cards(top.prefix(1), lines: 3)
+                cards(top.prefix(1), lines: 2)
+            }
+        } else if content.commentsFailed {
+            Text("Could not load the comments.")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            ProgressView()
+                .accessibilityLabel("Loading")
+        }
+    }
+
+    /// What a card shows, worked out once for all the choices of `ViewThatFits`.
+    private struct TopComment: Identifiable {
+        let id: Int
+        let author: String?
+        let text: String
+        let replyCount: Int
+
+        init(_ comment: Comment) {
+            id = comment.id
+            author = comment.author
+            text = HNHTML.plainText(from: comment.textHTML ?? "")
+            replyCount = comment.descendantCount
+        }
+    }
+
+    private func cards(_ comments: ArraySlice<TopComment>, lines: Int) -> some View {
+        VStack(spacing: 14) {
+            ForEach(comments) { comment in
+                card(comment, lines: lines)
+            }
+        }
+    }
+
+    private func card(_ comment: TopComment, lines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(comment.author ?? "")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(comment.author == content.story.author ? Color.hnOrange : .primary)
+                if comment.replyCount > 0 {
+                    Text("· \(comment.replyCount.counted("reply", "replies"))")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.footnote)
+            .lineLimit(1)
+            Text(comment.text)
+                .font(.system(.callout, design: .serif))
+                .lineLimit(lines)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.06), in: .rect(cornerRadius: 16))
+    }
 }
 
 /// After the last story of a batch: a clear end, and an explicit choice to continue.
 struct CaughtUpPage: View {
     let model: FeedModel
+    let insets: EdgeInsets
 
     var body: some View {
+        // Pages never scroll: with large text the icon goes first, then the text gets smaller.
+        // An iPhone in landscape has room for the buttons only side by side.
+        ViewThatFits(in: .vertical) {
+            content(showsIcon: true)
+            content(showsIcon: false).typeSizeSteps()
+            content(showsIcon: false, buttons: AnyLayout(HStackLayout(spacing: 10))).barTypeSize()
+        }
+        .padding(.leading, insets.leading + 32)
+        .padding(.trailing, insets.trailing + 32)
+        .padding(.top, insets.top + ReaderLayout.headerHeight)
+        .padding(.bottom, insets.bottom + 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func content(showsIcon: Bool, buttons: AnyLayout = AnyLayout(VStackLayout(spacing: 10))) -> some View {
         VStack(spacing: 18) {
-            Image(systemName: model.feed == .saved && model.stories.isEmpty ? "bookmark" : "checkmark.circle")
-                .font(.system(size: 64, weight: .light))
-                .foregroundStyle(Color.hnOrange)
+            if showsIcon {
+                Image(systemName: model.feed == .saved && model.stories.isEmpty ? "bookmark" : "checkmark.circle")
+                    .font(.system(size: 64, weight: .light))
+                    .foregroundStyle(Color.hnOrange)
+                    .accessibilityHidden(true)
+            }
             Text(title)
                 .font(.title.weight(.bold))
+                .multilineTextAlignment(.center)
             Text(summary)
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -354,7 +446,7 @@ struct CaughtUpPage: View {
                 newStories(check)
             }
 
-            VStack(spacing: 10) {
+            buttons {
                 if model.canLoadMore {
                     Button {
                         Task { await model.loadMore() }
@@ -375,7 +467,7 @@ struct CaughtUpPage: View {
                     Button {
                         Task { await model.reload(includingSeen: true) }
                     } label: {
-                        Text("Show \(model.hiddenSeenCount) \(model.hiddenSeenCount == 1 ? "story" : "stories") you have seen")
+                        Text("Show \(model.hiddenSeenCount.counted("story", "stories")) you have seen")
                             .frame(maxWidth: 260)
                     }
                     .buttonStyle(.glass)
@@ -391,10 +483,6 @@ struct CaughtUpPage: View {
             .controlSize(.large)
             .padding(.top, 8)
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
-        .environment(\.colorScheme, .dark)
     }
 
     private var title: String {
@@ -404,12 +492,8 @@ struct CaughtUpPage: View {
     /// The answer to "did I miss something?", so nobody has to reload just in case.
     private func newStories(_ check: FeedModel.NewStoryCheck) -> some View {
         let first = "the first \(FeedModel.batchSize) of \(model.feed.title)"
-        let text = switch check.count {
-        case 0: "Nothing new in \(first)"
-        case 1: "1 new story in \(first)"
-        default: "\(check.count) new stories in \(first)"
-        }
         let hasNew = check.count > 0
+        let text = hasNew ? "\(check.count.counted("new story", "new stories")) in \(first)" : "Nothing new in \(first)"
         return VStack(spacing: 4) {
             Label(text, systemImage: hasNew ? "sparkle" : "checkmark")
                 .font(.subheadline.weight(.semibold))
@@ -428,9 +512,9 @@ struct CaughtUpPage: View {
         if model.feed == .saved {
             return count == 0
                 ? "Tap the bookmark on a story, or press s, to keep it here."
-                : "That was all \(count) saved \(count == 1 ? "story" : "stories")."
+                : "That was all \(count.counted("saved story", "saved stories"))."
         }
-        let unit = model.feed == .comments ? "comments" : "stories"
-        return "That was \(count) \(unit) in \(model.feed.title).\nTake a break, or keep going on purpose."
+        let total = model.feed == .comments ? count.counted("comment", "comments") : count.counted("story", "stories")
+        return "That was \(total) in \(model.feed.title).\nTake a break, or keep going on purpose."
     }
 }
